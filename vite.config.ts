@@ -12,6 +12,12 @@ export default defineConfig({
   ],
   server: {
     port: 3000,
+    // Extra hostnames the dev server accepts (e.g. a preview/tunnel host),
+    // comma-separated in VITE_ALLOWED_HOSTS. Empty by default.
+    allowedHosts: (process.env.VITE_ALLOWED_HOSTS ?? "")
+      .split(",")
+      .map((h) => h.trim())
+      .filter(Boolean),
     hmr: { overlay: false },
   },
   resolve: {
