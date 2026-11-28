@@ -41,3 +41,7 @@ build/
 # Test coverage
 coverage/
 .nyc_output/
+# Local MongoDB data directory (dev only — Atlas is the source of truth)
+.mongo-data/
+# Logo iteration scratch output
+.logo-preview/
