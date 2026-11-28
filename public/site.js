@@ -1278,11 +1278,6 @@ function doLogout() {
     .catch(function(){ showToast('❌ Could not sign out, try again'); });
 }
 
-function openSaved() {
-  if (CURRENT_USER) { showToast('❤️ Saved items coming soon'); return; }
-  enterApp();
-}
-
 /* ── AI FARM ASSISTANT CHAT ── */
 // Which language Zao replies in — persisted so it survives a page
 // reload. The server still recognizes English AND Kiswahili input either
