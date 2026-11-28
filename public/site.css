@@ -1772,3 +1772,12 @@ body { padding-bottom: 62px; }
 .success-card p  { font-size:13px; color:var(--grey-text); line-height:1.6; margin-bottom:20px; }
 .big-icon { font-size:60px; line-height:1; margin-bottom:8px; }
 .success-actions { display:flex; flex-direction:column; gap:10px; }
+
+/* ── Legal links in the site footer (privacy / terms) ───────────── */
+.footer-legal { display: inline-flex; align-items: center; gap: 6px; margin-left: 6px; flex-wrap: wrap; }
+.footer-legal a { color: var(--green-light); text-decoration: none; font-weight: 700; }
+.footer-legal a:hover { color: var(--green); text-decoration: underline; }
+.footer-legal .sep { color: var(--grey-text); }
+@media (max-width: 560px) {
+  .footer-legal { display: flex; margin-left: 0; margin-top: 4px; }
+}
