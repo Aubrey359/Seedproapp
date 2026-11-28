@@ -26,17 +26,17 @@ bubblewrap doctor      # verifies JDK + SDK are found
 
 ---
 
-## 2. Point the manifest at your real domain
+## 2. Confirm the manifest matches the real domain
 
-`android/twa-manifest.json` is committed with placeholders that **must** be changed before the first build:
+`android/twa-manifest.json` is already pointed at the production domain **`shambasokoni.com`**:
 
-| Field | Placeholder | Change to |
+| Field | Value | Note |
 |---|---|---|
-| `host` | `shambasokoni.co.ke` | the domain the site is actually served from |
+| `host` | `shambasokoni.com` | must stay the exact host the site is served from over HTTPS |
+| `iconUrl`, `maskableIconUrl`, `webManifestUrl`, `fullScopeUrl` | `https://shambasokoni.com/...` | same host, absolute URLs |
 | `packageId` | `ke.co.seedpro.shambasokoni` | your final application id — **permanent**, Play will never let you change it |
-| `iconUrl`, `maskableIconUrl`, `webManifestUrl`, `fullScopeUrl` | same domain | same domain |
 
-A `packageId` you already published to Play can never be reused, so decide it once.
+A `packageId` you already published to Play can never be reused, so decide it once. If the domain ever changes, update all five fields and re-run `bubblewrap update`.
 
 ---
 
@@ -85,7 +85,7 @@ keytool -list -v -keystore android.keystore -alias android | grep SHA256
 
 Paste that fingerprint into [`public/.well-known/assetlinks.json`](../public/.well-known/assetlinks.json), replacing `REPLACE_WITH_SHA256_OF_YOUR_SIGNING_CERT`, then deploy the site. Verify with Google's [Statement List Generator and Tester](https://developers.google.com/digital-asset-links/tools/generator) — it must report **verified** for `ke.co.seedpro.shambasokoni`.
 
-The file must be reachable at `https://<domain>/.well-known/assetlinks.json` with `Content-Type: application/json`. If you use Play App Signing, use the **app-signing** SHA-256 from Play Console → Release → Setup → App signing (not your upload key).
+The file must be reachable at `https://shambasokoni.com/.well-known/assetlinks.json` with `Content-Type: application/json`. If you use Play App Signing, use the **app-signing** SHA-256 from Play Console → Release → Setup → App signing (not your upload key).
 
 ---
 
@@ -113,9 +113,9 @@ Store `android.keystore` as a base64 secret and decode it in a step. Never commi
 | Item | Status / action |
 |---|---|
 | Developer account | **$25 one-time**; personal vs organisation decides the testing gate below |
-| App content: Privacy policy URL | `https://<domain>/privacy.html` — page is in this repo |
+| App content: Privacy policy URL | `https://shambasokoni.com/privacy.html` — page is in this repo |
 | App content: Data safety form | Declare phone number, name, address, photos, payment info; state data is encrypted in transit and deletable |
-| App content: Account deletion | Play requires a deletion route if accounts exist → `https://<domain>/privacy.html#7` (the "Deleting your account" section) |
+| App content: Account deletion | Play requires a deletion route if accounts exist → `https://shambasokoni.com/privacy.html#7` (the "Deleting your account" section) |
 | Content rating | Complete the questionnaire (business/marketplace, no user-to-user abuse) |
 | Target API level | **API 36** — required for new apps and updates since 31 Aug 2026 |
 | Upload format | `.aab` only |

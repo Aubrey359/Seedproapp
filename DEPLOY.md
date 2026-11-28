@@ -53,13 +53,13 @@ These two are already generated in your local `.env`; copy the same values into 
 | `MPESA_SHORTCODE` | Paybill/till | `174379` (Daraja sandbox test shortcode) |
 | `MPESA_PASSKEY` | STK password | Daraja sandbox passkey — **replace for production** |
 | `MPESA_ENV` | `sandbox` \| `production` | `sandbox` |
-| `MPESA_CALLBACK_URL` | Daraja callback | `https://seedpro.ke/api/mpesa/callback` — wrong domain, must override |
+| `MPESA_CALLBACK_URL` | Daraja callback | `https://seedpro.ke/api/mpesa/callback` — wrong domain. Set to `https://shambasokoni.com/api/mpesa/callback` in `.env`; the host needs the same value |
 | `PESAPAL_CONSUMER_KEY`, `PESAPAL_CONSUMER_SECRET` | Pesapal checkout | — |
 | `PESAPAL_ENV` | `sandbox` \| `production` | `sandbox` |
-| `PESAPAL_CALLBACK_URL`, `PESAPAL_IPN_URL` | Pesapal return + IPN | `https://mkulima-sokoni.onrender.com/...` — old host, must override |
+| `PESAPAL_CALLBACK_URL`, `PESAPAL_IPN_URL` | Pesapal return + IPN | `https://mkulima-sokoni.onrender.com/...` — old host. Set to `https://shambasokoni.com/api/pesapal/return` and `.../ipn` in `.env`; the host needs the same |
 | `PAYPAL_CLIENT_ID`, `PAYPAL_CLIENT_SECRET` | PayPal checkout | — |
 | `PAYPAL_ENV` | `sandbox` \| `production` | `sandbox` |
-| `PAYPAL_RETURN_URL`, `PAYPAL_CANCEL_URL` | PayPal redirects | `https://mkulima-sokoni.onrender.com/...` — must override |
+| `PAYPAL_RETURN_URL`, `PAYPAL_CANCEL_URL` | PayPal redirects | `https://mkulima-sokoni.onrender.com/...` — wrong host. Set to `https://shambasokoni.com/api/paypal/return` and `.../cancel` in `.env`; the host needs the same |
 | `KES_TO_USD_RATE` | KES→USD display for PayPal | `129` (not a live FX feed — update periodically) |
 
 ### Messaging
@@ -98,17 +98,17 @@ These two are already generated in your local `.env`; copy the same values into 
 
 ## 3. URLs to register with each provider
 
-All of these are handled by the one process; substitute your real domain. Every one must be **HTTPS** and publicly reachable — no port, no query string.
+All of these are handled by the one process, on the production domain **`shambasokoni.com`**. Every one must be **HTTPS** and publicly reachable — no port, no query string.
 
 | Provider | What to register | Register it at | Env var pointing at it |
 |---|---|---|---|
-| M-Pesa Daraja | `POST https://<domain>/api/mpesa/callback` | Daraja portal → app → callback URL | `MPESA_CALLBACK_URL` |
-| Pesapal | Return: `GET https://<domain>/api/pesapal/return` | Pesapal merchant panel | `PESAPAL_CALLBACK_URL` |
-| Pesapal | IPN: `GET https://<domain>/api/pesapal/ipn` (the source of truth) | Pesapal merchant panel | `PESAPAL_IPN_URL` |
-| PayPal | Return: `GET https://<domain>/api/paypal/return` | PayPal app settings | `PAYPAL_RETURN_URL` |
-| PayPal | Cancel: `GET https://<domain>/api/paypal/cancel` | PayPal app settings | `PAYPAL_CANCEL_URL` |
-| WhatsApp (Meta) | Webhook: `https://<domain>/api/whatsapp/webhook` (GET verify + POST messages) | Meta app → WhatsApp → Configuration | `WHATSAPP_VERIFY_TOKEN` must match the token you type there |
-| OAuth (if used) | `GET https://<domain>/api/oauth/callback` | OAuth provider's redirect allow-list | — |
+| M-Pesa Daraja | `POST https://shambasokoni.com/api/mpesa/callback` | Daraja portal → app → callback URL | `MPESA_CALLBACK_URL` |
+| Pesapal | Return: `GET https://shambasokoni.com/api/pesapal/return` | Pesapal merchant panel | `PESAPAL_CALLBACK_URL` |
+| Pesapal | IPN: `GET https://shambasokoni.com/api/pesapal/ipn` (the source of truth) | Pesapal merchant panel | `PESAPAL_IPN_URL` |
+| PayPal | Return: `GET https://shambasokoni.com/api/paypal/return` | PayPal app settings | `PAYPAL_RETURN_URL` |
+| PayPal | Cancel: `GET https://shambasokoni.com/api/paypal/cancel` | PayPal app settings | `PAYPAL_CANCEL_URL` |
+| WhatsApp (Meta) | Webhook: `https://shambasokoni.com/api/whatsapp/webhook` (GET verify + POST messages) | Meta app → WhatsApp → Configuration | `WHATSAPP_VERIFY_TOKEN` must match the token you type there |
+| OAuth (if used) | `GET https://shambasokoni.com/api/oauth/callback` | OAuth provider's redirect allow-list | — |
 
 Routes that are not provider callbacks but are public: `/api/trpc/*` (app data), `/api/admin/*` (needs `x-admin-key`), `/api/whatsapp/simulate` (needs `x-admin-key`).
 
@@ -121,7 +121,7 @@ These are real, read from the code — not generic advice.
 1. **Sessions die silently on plain HTTP.** `api/lib/cookies.ts` sets `Secure; SameSite=None` for any host that is not `localhost`/`127.0.0.1`. A `Secure` cookie is dropped by the browser over `http://`, so sign-in appears to work and then the user is signed out on the next request. **The host must serve real TLS.**
 2. **The cookie flags key off the `Host` header.** If your proxy rewrites `Host` to an internal name (or a health check hits `127.0.0.1`), the flags flip the other way. Keep the public hostname intact through the proxy.
 3. **`SameSite=None` requires `Secure`.** Same precondition as (1) — no way around it except serving TLS.
-4. **Three payment callback defaults point at the wrong place.** `MPESA_CALLBACK_URL` defaults to `https://seedpro.ke/...`; `PAYPAL_*` and `PESAPAL_*` default to `https://mkulima-sokoni.onrender.com/...`. Leave them and payments confirm against a domain you do not control. Override all five.
+4. **Three payment callback defaults point at the wrong place.** `MPESA_CALLBACK_URL` defaults to `https://seedpro.ke/...`; `PAYPAL_*` and `PESAPAL_*` default to `https://mkulima-sokoni.onrender.com/...`. Leave them and payments confirm against a domain you do not control. All five are set to `https://shambasokoni.com/...` in `.env` — but the host never reads your local file, so copy the same five into its environment.
 5. **Daraja is strict about callback URLs.** Publicly resolvable, HTTPS, standard port, no query string, no localhost. An http or LAN URL is rejected when the STK push is registered.
 6. **Pesapal IPN must be reachable without the buyer's browser.** `getTransactionStatus` runs server-side in `/api/pesapal/ipn`; if that URL is behind auth or a private network, orders stay `pending` even though the buyer paid.
 7. **No absolute-URL bugs.** Redirects are all relative (`c.redirect("/?pay=success")`), so a TLS-terminating proxy does not produce http→https redirect loops. Nothing to fix here.
@@ -145,7 +145,7 @@ These are real, read from the code — not generic advice.
 ## 6. Smoke test after the first deploy
 
 ```bash
-BASE=https://<domain>
+BASE=https://shambasokoni.com
 
 curl -sS -o /dev/null -w "home %{http_code}\n"  $BASE/
 curl -sS -o /dev/null -w "terms %{http_code}\n" $BASE/terms.html
