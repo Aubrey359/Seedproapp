@@ -97,11 +97,11 @@ nav {
 .nav-top { display: flex; align-items: center; gap: 12px; padding: 10px 20px; }
 .nav-logo { display: flex; align-items: center; gap: 10px; text-decoration: none; flex-shrink: 0; cursor: pointer; }
 .nav-logo-icon {
-  width: 40px; height: 40px; border-radius: 10px;
-  background: var(--g-green); display: flex; align-items: center; justify-content: center;
-  font-size: 20px; box-shadow: var(--shadow-green); overflow: hidden;
+  width: 44px; height: 44px; border-radius: 50%;
+  background: transparent; display: flex; align-items: center; justify-content: center;
+  font-size: 20px; overflow: hidden; flex-shrink: 0;
 }
-.nav-logo-icon img, .footer-logo-icon img { width: 100%; height: 100%; display: block; border-radius: inherit; object-fit: cover; }
+.nav-logo-icon img, .footer-logo-icon img { width: 100%; height: 100%; display: block; border-radius: inherit; object-fit: contain; }
 .logo-text { font-size: 22px; font-weight: 900; color: var(--green-dark); line-height: 1; }
 .logo-tagline { font-size: 10px; color: var(--orange); font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
 .nav-search {
@@ -156,7 +156,7 @@ nav {
   .icon-btn .label { display: none; }
   .icon-btn { padding: 6px 4px; }
   #signInBtn { max-width: 78px; padding: 9px 10px; overflow: hidden; text-overflow: ellipsis; }
-  .nav-logo-icon { width: 30px; height: 30px; }
+  .nav-logo-icon { width: 36px; height: 36px; }
   .logo-text { font-size: 15px; }
   .logo-tagline { display: none; }
 }
@@ -1006,7 +1006,7 @@ footer {
 }
 footer::before { content: ''; position: absolute; right: -60px; top: -60px; width: 200px; height: 200px; border-radius: 50%; background: rgba(255,255,255,.03); }
 .footer-logo-row { display: flex; align-items: center; gap: 10px; margin-bottom: 5px; position: relative; z-index: 1; }
-.footer-logo-icon { width: 32px; height: 32px; background: rgba(255,255,255,.12); border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 16px; }
+.footer-logo-icon { width: 34px; height: 34px; background: transparent; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 16px; }
 .footer-logo-name { font-size: 20px; font-weight: 900; color: white; font-family:'Nunito',sans-serif; }
 .footer-tagline { font-size: 12px; color: rgba(255,255,255,.4); margin-bottom: 18px; position: relative; z-index: 1; }
 .footer-hr { border: none; border-top: 1px solid rgba(255,255,255,.08); margin: 14px 0; position: relative; z-index: 1; }
@@ -1271,7 +1271,7 @@ footer::before { content: ''; position: absolute; right: -60px; top: -60px; widt
 .footer-rich::before { content:''; position:absolute; right:-80px; top:-80px; width:260px; height:260px; border-radius:50%; background:rgba(255,255,255,.03); pointer-events:none; }
 .footer-rich::after  { content:''; position:absolute; left:-40px; bottom:-60px; width:180px; height:180px; border-radius:50%; background:rgba(255,255,255,.02); pointer-events:none; }
 .footer-rich .footer-logo-row  { display:flex; align-items:center; gap:10px; margin-bottom:4px; position:relative; z-index:1; }
-.footer-rich .footer-logo-icon { width:36px; height:36px; background:rgba(255,255,255,.14); border-radius:10px; display:flex; align-items:center; justify-content:center; font-size:18px; }
+.footer-rich .footer-logo-icon { width:38px; height:38px; background:transparent; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:18px; }
 .footer-rich .footer-logo-name { font-size:22px; font-weight:900; color:white; font-family:'Nunito',sans-serif; }
 .footer-rich .footer-tagline   { font-size:12px; color:rgba(255,255,255,.38); margin-bottom:18px; position:relative; z-index:1; }
 .footer-rich .footer-hr        { border:none; border-top:1px solid rgba(255,255,255,.08); margin:14px 0; position:relative; z-index:1; }
