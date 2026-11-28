@@ -18,6 +18,6 @@ jobs:
           echo "Pinging at $(date -u) ..."
           code=$(curl -sS -L -m 120 --retry 3 --retry-delay 15 --retry-all-errors \
             -o /dev/null -w "%{http_code} in %{time_total}s" \
-            https://mkulima-sokoni.onrender.com/) \
+            https://shambasokoni.com/) \
             && echo "OK -> $code" \
             || { echo "Ping failed (service may be waking up)"; exit 0; }

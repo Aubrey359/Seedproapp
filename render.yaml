@@ -1,0 +1,137 @@
+# Render Blueprint — https://render.com/docs/blueprint-spec
+#
+# One Node web service serving both the API and the built static site
+# (see DEPLOY.md §1). Create it from Render: New → Blueprint → pick this repo.
+#
+# Values marked `sync: false` are asked for once, during that first Blueprint
+# creation, and never again — Rotate or add one later in the service's
+# Environment tab, not here. Nothing secret is committed in this file.
+
+services:
+  - type: web
+    name: shamba-sokoni
+    runtime: node
+    plan: free
+    # Frankfurt: closest Render region to Kenya. Cannot be changed after the
+    # service is created.
+    region: frankfurt
+    branch: main
+    autoDeployTrigger: commit
+
+    # --include=dev keeps tsc and vite installed: NODE_ENV=production below
+    # would otherwise make npm ci skip devDependencies and break the build.
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: npm start
+    # There is no /api/health route; the static homepage is the cheapest
+    # endpoint that only answers 200 once the server is actually listening.
+    healthCheckPath: /
+
+    # Root domain is canonical (matches android/twa-manifest.json). Render adds
+    # the www subdomain automatically and redirects it to this one.
+    domains:
+      - shambasokoni.com
+
+    envVars:
+      # ── Runtime ────────────────────────────────────────────────
+      - key: NODE_ENV
+        value: production
+      # PORT is injected by Render; do not set it.
+
+      # ── Database (MongoDB Atlas) ───────────────────────────────
+      # Same cluster as local: cluster0.85uxmuq.mongodb.net, db seedpro.
+      # Atlas Network Access must allow Render's outbound IPs (DEPLOY.md §5).
+      - key: MONGODB_URI
+        sync: false
+
+      # ── Secrets ────────────────────────────────────────────────
+      # Copy the existing 64/32-hex values out of your local .env, or generate
+      # fresh ones (`node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`)
+      # — rotating APP_SECRET signs everyone out, which is the only way to do it.
+      - key: APP_SECRET
+        sync: false
+      - key: ADMIN_KEY
+        sync: false
+
+      # ── Payments: M-Pesa Daraja ────────────────────────────────
+      - key: MPESA_CONSUMER_KEY
+        sync: false
+      - key: MPESA_CONSUMER_SECRET
+        sync: false
+      - key: MPESA_SHORTCODE
+        sync: false
+      - key: MPESA_PASSKEY
+        sync: false
+      # sandbox | production
+      - key: MPESA_ENV
+        sync: false
+      - key: MPESA_CALLBACK_URL
+        value: https://shambasokoni.com/api/mpesa/callback
+
+      # ── Payments: Pesapal ──────────────────────────────────────
+      - key: PESAPAL_CONSUMER_KEY
+        sync: false
+      - key: PESAPAL_CONSUMER_SECRET
+        sync: false
+      # sandbox | production
+      - key: PESAPAL_ENV
+        sync: false
+      - key: PESAPAL_CALLBACK_URL
+        value: https://shambasokoni.com/api/pesapal/return
+      - key: PESAPAL_IPN_URL
+        value: https://shambasokoni.com/api/pesapal/ipn
+
+      # ── Payments: PayPal ───────────────────────────────────────
+      - key: PAYPAL_CLIENT_ID
+        sync: false
+      - key: PAYPAL_CLIENT_SECRET
+        sync: false
+      # sandbox | production
+      - key: PAYPAL_ENV
+        sync: false
+      - key: PAYPAL_RETURN_URL
+        value: https://shambasokoni.com/api/paypal/return
+      - key: PAYPAL_CANCEL_URL
+        value: https://shambasokoni.com/api/paypal/cancel
+      - key: KES_TO_USD_RATE
+        value: "129" # not a live FX feed — bump it periodically
+
+      # ── Messaging: WhatsApp ────────────────────────────────────
+      # meta | twilio | empty (empty = local simulator only)
+      - key: WHATSAPP_PROVIDER
+        sync: false
+      - key: WHATSAPP_TOKEN
+        sync: false
+      - key: WHATSAPP_PHONE_ID
+        sync: false
+      - key: WHATSAPP_NUMBER
+        sync: false
+      # Generated here so the default "shamba-verify" is never used in
+      # production. Copy the value from the dashboard into the Meta app's
+      # webhook config — the two must match.
+      - key: WHATSAPP_VERIFY_TOKEN
+        generateValue: true
+
+      # ── Messaging: SMS via Africa's Talking ────────────────────
+      - key: AT_USERNAME
+        sync: false
+      - key: AT_API_KEY
+        sync: false
+      - key: AT_SENDER_ID
+        sync: false
+      # sandbox | production
+      - key: AT_ENV
+        sync: false
+
+      # ── AI assistant ───────────────────────────────────────────
+      # Unset is fine: the assistant falls back to its built-in rules.
+      - key: ANTHROPIC_API_KEY
+        sync: false
+
+      # ── Not set here on purpose ────────────────────────────────
+      # Sign-in (DEPLOY.md §2) is optional and no UI calls it yet. If you wire
+      # it up, add these in the service's Environment tab:
+      #   APP_ID, KIMI_AUTH_URL, KIMI_OPEN_URL, OWNER_UNION_ID,
+      #   VITE_KIMI_AUTH_URL, VITE_APP_ID
+      # VITE_KIMI_AUTH_URL and VITE_APP_ID are build-time: they must be present
+      # when `npm run build` runs, then redeploy.
+      # VITE_ALLOWED_HOSTS is dev-only and does nothing here.

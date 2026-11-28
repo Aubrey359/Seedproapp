@@ -174,3 +174,25 @@ The wrapper, signing and Play Console steps are in [`android/README.md`](android
 
 - `public/manifest.webmanifest` — installable manifest with 192/512/maskable icons.
 - `public/.well-known/assetlinks.json` — Digital Asset Links; **must be updated with your real SHA-256** or the app shows the browser address bar and Play rejects the "full screen" claim.
+
+---
+
+## 8. Render hosting
+
+The repo carries a [`render.yaml`](render.yaml) Blueprint for the one web service (Frankfurt, free plan, `buildCommand: npm ci --include=dev && npm run build`, `startCommand: npm start`, health check on `/`). Create it with **New → Blueprint** and pick this repo; Render prompts once for every `sync: false` variable and fills in `NODE_ENV`, the five callback URLs and `WHATSAPP_VERIFY_TOKEN` itself.
+
+### Namecheap DNS (Advanced DNS tab)
+
+Delete the parking records first — the `A` on `@` pointing at `162.255.119.44`, the `CNAME`/`URL Redirect` on `www`, and any `AAAA` on either (Render is IPv4-only, and a stray AAAA beats the A record).
+
+| Type | Host | Value | TTL |
+|---|---|---|---|
+| A | `@` | `216.24.57.1` | 1 min |
+| CNAME | `www` | `shamba-sokoni.onrender.com` | 1 min |
+
+Use the service's real `onrender.com` subdomain from its dashboard if the name above is taken. The apex is canonical, so leave Namecheap's own `www` redirect off — Render serves the `www` → apex redirect. Back in Render: **Settings → Custom Domains → Verify**, and the certificate is issued automatically once the record resolves. Leave the MX/TXT mail records alone; they are separate from web hosting.
+
+### Two things that only bite on the free plan
+
+- **Atlas access.** Free instances have no static IPs; Render publishes shared per-region ranges under **Connect → Outbound** on the service. Allowlist those in Atlas (or, for the free tier, `0.0.0.0/0` behind a strong password). Until then every request logs a Mongoose timeout and the seeded pages stay empty.
+- **Spin-down.** A free service sleeps after ~15 minutes idle and takes ~30–50s to wake; `.github/workflows/keep-warm.yml` pings `https://shambasokoni.com/` every 10 minutes to keep it up.
