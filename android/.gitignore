@@ -1,0 +1,18 @@
+# Signing material — never commit a keystore or its passwords.
+*.keystore
+*.jks
+keystore-password.txt
+bubblewrap-signing-key-info.json
+
+# Gradle / Android build output
+.gradle/
+build/
+app/build/
+local.properties
+captures/
+*.iml
+.idea/
+
+# Built artefacts
+*.aab
+*.apk

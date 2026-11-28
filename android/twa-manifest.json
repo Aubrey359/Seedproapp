@@ -1,0 +1,42 @@
+{
+  "packageId": "ke.co.seedpro.shambasokoni",
+  "host": "shambasokoni.co.ke",
+  "name": "Shamba Sokoni",
+  "launcherName": "Shamba Sokoni",
+  "display": "standalone",
+  "themeColor": "#0A1710",
+  "themeColorDark": "#0A1710",
+  "navigationColor": "#0A1710",
+  "navigationColorDark": "#0A1710",
+  "navigationDividerColor": "#0A1710",
+  "navigationDividerColorDark": "#0A1710",
+  "backgroundColor": "#0A1710",
+  "startUrl": "/",
+  "iconUrl": "https://shambasokoni.co.ke/icons/icon-512.png",
+  "maskableIconUrl": "https://shambasokoni.co.ke/icons/icon-maskable-512.png",
+  "monochromeIconUrl": "",
+  "splashScreenFadeOutDuration": 300,
+  "signingKey": {
+    "path": "./android.keystore",
+    "alias": "android"
+  },
+  "appVersionName": "1.0.0",
+  "appVersionCode": 1,
+  "shortcuts": [],
+  "generatorApp": "bubblewrap-cli",
+  "webManifestUrl": "https://shambasokoni.co.ke/manifest.webmanifest",
+  "fallbackType": "customtabs",
+  "features": {},
+  "alphaDependencies": {
+    "enabled": false
+  },
+  "enableNotifications": false,
+  "isChromeOSOnly": false,
+  "isMetaQuest": false,
+  "fullScopeUrl": "https://shambasokoni.co.ke/",
+  "minSdkVersion": 23,
+  "orientation": "portrait",
+  "fingerprints": [],
+  "additionalTrustedOrigins": [],
+  "retainedBundles": []
+}
