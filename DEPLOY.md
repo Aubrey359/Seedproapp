@@ -88,6 +88,12 @@ These two are already generated in your local `.env`; copy the same values into 
 | `OWNER_UNION_ID` | Grants the `admin` role on first login |
 | `VITE_KIMI_AUTH_URL`, `VITE_APP_ID` | **Build-time** only — must be present when `npm run build` runs, not at runtime |
 
+### Development only (never needed in production)
+
+| Variable | Effect |
+|---|---|
+| `VITE_ALLOWED_HOSTS` | Comma-separated extra hostnames `npm run dev` will answer, for working through a preview or tunnel host (Vite rejects unknown hosts otherwise). Read by `vite.config.ts` only; empty by default. The production server never starts Vite, so setting it there does nothing. |
+
 ---
 
 ## 3. URLs to register with each provider
@@ -121,7 +127,7 @@ These are real, read from the code — not generic advice.
 7. **No absolute-URL bugs.** Redirects are all relative (`c.redirect("/?pay=success")`), so a TLS-terminating proxy does not produce http→https redirect loops. Nothing to fix here.
 8. **Mixed content: clean.** Google Fonts and Leaflet load over `https://`; `site.css`, `site.js` and images are root-relative. Nothing to rewrite.
 9. **The admin key travels in a header.** Only safe over TLS — do not use the admin panel over http, and do not put `ADMIN_KEY` in a URL.
-10. **HMR/WebSocket is dev-only.** `vite.config.ts` `server.allowedHosts` only affects `npm run dev`; production never runs Vite.
+10. **HMR/WebSocket is dev-only.** `vite.config.ts` `server.allowedHosts` only affects `npm run dev` (extra hostnames via `VITE_ALLOWED_HOSTS`); production never runs Vite.
 11. **Security headers are absent.** There is no CSP/HSTS layer, and the pages use inline `onclick` handlers, so a strict CSP would need `unsafe-inline` or a refactor. Put HSTS at the proxy/CDN. Treat CSP as hardening, not a launch blocker.
 12. **Sessions are long-lived.** `Session.maxAgeMs` is 365 days and the token is stateless, so rotating `APP_SECRET` is the only way to invalidate every session at once — that is what you just did locally. Expect everyone to be signed out when you rotate it in production.
 
