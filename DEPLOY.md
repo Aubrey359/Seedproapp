@@ -179,7 +179,17 @@ The wrapper, signing and Play Console steps are in [`android/README.md`](android
 
 ## 8. Render hosting
 
-The repo carries a [`render.yaml`](render.yaml) Blueprint for the one web service (Frankfurt, free plan, `buildCommand: npm ci --include=dev && npm run build`, `startCommand: npm start`, health check on `/`). Create it with **New → Blueprint** and pick this repo; Render prompts once for every `sync: false` variable and fills in `NODE_ENV`, the five callback URLs and `WHATSAPP_VERIFY_TOKEN` itself.
+The service is already live at <https://mkulima-sokoni.onrender.com> (Frankfurt, free plan, `buildCommand: npm ci --include=dev && npm run build`, `startCommand: npm start`, health check on `/`). [`render.yaml`](render.yaml) records that configuration, but **configure the live service directly in the Render Dashboard instead of running New → Blueprint**: a Blueprint sync adopts the existing service and takes ownership of it, so every setting the file defines is written over the Dashboard's, and every setting it omits falls back to a Render default that will likely differ (region, for one, cannot be changed after creation).
+
+Environment variables are the safe part. Per Render's docs, only values the file declares are written over the service's; variables it does not mention are preserved, `sync: false` keys are ignored on updates so their existing values stay, and `generateValue` only generates when no value exists. The risk is everything else — plan, branch, auto-deploy trigger, commands, health check, domains — plus the service being Blueprint-managed from then on. If it is already managed by another Blueprint, do not add it to this one.
+
+To configure it by hand:
+
+1. **Settings → Build & Deploy** — build `npm ci --include=dev && npm run build`, start `npm start`, health check `/`, branch `main`, auto-deploy on commit.
+2. **Environment** — add the keys in `render.yaml`. The five callback URLs must be the `https://shambasokoni.com/...` values from that file, and `WHATSAPP_VERIFY_TOKEN` must match the one in the Meta app's webhook config.
+3. **Settings → Custom Domains** — add `shambasokoni.com`. Render adds the `www` subdomain itself and redirects it to the apex, so create no redirect at Namecheap.
+
+Use New → Blueprint only if you would rather rebuild the service from scratch; delete the old service first.
 
 ### Namecheap DNS (Advanced DNS tab)
 
@@ -188,9 +198,9 @@ Delete the parking records first — the `A` on `@` pointing at `162.255.119.44`
 | Type | Host | Value | TTL |
 |---|---|---|---|
 | A | `@` | `216.24.57.1` | 1 min |
-| CNAME | `www` | `shamba-sokoni.onrender.com` | 1 min |
+| CNAME | `www` | `mkulima-sokoni.onrender.com` | 1 min |
 
-Use the service's real `onrender.com` subdomain from its dashboard if the name above is taken. The apex is canonical, so leave Namecheap's own `www` redirect off — Render serves the `www` → apex redirect. Back in Render: **Settings → Custom Domains → Verify**, and the certificate is issued automatically once the record resolves. Leave the MX/TXT mail records alone; they are separate from web hosting.
+Use the service's real `onrender.com` subdomain from **Settings → Custom Domains** (it is `mkulima-sokoni.onrender.com`). The apex is canonical, so leave Namecheap's own `www` redirect off — Render serves the `www` → apex redirect. Back in Render: **Settings → Custom Domains → Verify**, and the certificate is issued automatically once the record resolves. Leave the MX/TXT mail records alone; they are separate from web hosting.
 
 ### Two things that only bite on the free plan
 

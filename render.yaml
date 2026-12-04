@@ -1,7 +1,11 @@
 # Render Blueprint — https://render.com/docs/blueprint-spec
 #
 # One Node web service serving both the API and the built static site
-# (see DEPLOY.md §1). Create it from Render: New → Blueprint → pick this repo.
+# (see DEPLOY.md §1). The service already exists and is live at
+# https://mkulima-sokoni.onrender.com, so this file is the record of its
+# configuration: edit the service in the Dashboard rather than syncing a
+# Blueprint onto it, which would hand Render ownership of every setting here
+# and reset anything omitted to its default. See DEPLOY.md §8.
 #
 # Values marked `sync: false` are asked for once, during that first Blueprint
 # creation, and never again — Rotate or add one later in the service's
@@ -9,7 +13,10 @@
 
 services:
   - type: web
-    name: shamba-sokoni
+    # Must match the existing service's name: the onrender.com subdomain is
+    # derived from it (https://mkulima-sokoni.onrender.com), and a Blueprint
+    # sync adopts the service of the same name instead of creating a second one.
+    name: mkulima-sokoni
     runtime: node
     plan: free
     # Frankfurt: closest Render region to Kenya. Cannot be changed after the
