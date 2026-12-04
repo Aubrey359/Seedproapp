@@ -1198,14 +1198,7 @@ function requestOtpCode(channel) {
     document.getElementById('auth-step-phone').style.display = 'none';
     document.getElementById('auth-step-code').style.display = '';
     document.getElementById('authCodeSentTo').textContent = 'Code sent to ' + phone + (channel === 'whatsapp' ? ' via WhatsApp' : ' via SMS');
-    var devCode = data && data.result && data.result.data && data.result.data.json ? data.result.data.json.devCode : null;
-    if (devCode) {
-      showToast('💬 SMS not configured — your code is: ' + devCode);
-      var codeInput = document.getElementById('authCode');
-      if (codeInput) codeInput.value = devCode;
-    } else {
-      showToast(channel === 'whatsapp' ? '📲 Check WhatsApp for your code' : '💬 Check your SMS inbox for your code');
-    }
+    showToast(channel === 'whatsapp' ? '📲 Check WhatsApp for your code' : '💬 Check your SMS inbox for your code');
     startResendCountdown();
   })
   .catch(function(err) {
