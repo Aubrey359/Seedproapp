@@ -3,17 +3,8 @@ import { useCallback, useEffect, useMemo } from "react";
 import { useNavigate } from "react-router";
 import { LOGIN_PATH } from "@/const";
 
-// Demo user shown when no backend is available
-const DEMO_USER = {
-  id: 1,
-  name: "Grace Achieng",
-  email: "grace@seedpro.ke",
-  phone: "0712 345 678",
-  location: "Kisumu",
-  role: "farmer" as const,
-  avatar: null as string | null,
-  bio: "Experienced maize and vegetable farmer in Kisumu County. Supplying fresh produce to buyers across western Kenya for over 8 years.",
-};
+// No demo fallback: authentication must come from a real session so that
+// each farmer/customer gets their own data scoped to their account.
 
 type UseAuthOptions = {
   redirectOnUnauthenticated?: boolean;
@@ -46,8 +37,7 @@ export function useAuth(options?: UseAuthOptions) {
 
   const logout = useCallback(() => logoutMutation.mutate(), [logoutMutation]);
 
-  // Fall back to demo user when backend is unavailable
-  const effectiveUser = user ?? (!isLoading ? DEMO_USER : null);
+  const effectiveUser = user ?? null;
 
   useEffect(() => {
     if (redirectOnUnauthenticated && !isLoading && !effectiveUser) {

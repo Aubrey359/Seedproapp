@@ -9,6 +9,7 @@ import { otpCodes, users, mpesaPayments, siteSettings, nextSeq } from "@db/schem
 import { findOrCreateFarmerByPhone } from "./lib/identity";
 import { sendWhatsApp, sendSms } from "./whatsapp/send";
 import { signSessionToken } from "./kimi/session";
+import { env } from "./lib/env";
 import { stkPush, normalizePhone as normalizeMpesaPhone } from "./lib/mpesa";
 import { polygonAcres } from "./lib/geo";
 
@@ -68,11 +69,21 @@ export const authRouter = createRouter({
       // both send functions already swallow their own errors and log them.
       if (input.channel === "sms") sendSms(phone, message).catch(() => {});
       else sendWhatsApp(phone, message).catch(() => {});
-      return { sent: true, channel: input.channel };
+
+      // Simulator fallback: when no real SMS/WhatsApp provider is configured the
+      // message is only logged to the server console, so the user would never
+      // receive a code. In that case return the code in the response so sign-in
+      // still works (e.g. for testing / early deployments). Once a provider is
+      // configured (AT_USERNAME+AT_API_KEY for SMS, or WHATSAPP_PROVIDER set)
+      // this field is omitted and the code is delivered out-of-band as normal.
+      const smsSimulated = input.channel === "sms" && (!env.africastalking.username || !env.africastalking.apiKey);
+      const waSimulated = input.channel === "whatsapp" && !(env.whatsapp.provider === "meta" && env.whatsapp.token && env.whatsapp.phoneId) && !(env.whatsapp.provider === "twilio" && env.whatsapp.token && env.whatsapp.number);
+      const simulated = input.channel === "sms" ? smsSimulated : waSimulated;
+      return { sent: true, channel: input.channel, ...(simulated ? { devCode: code } : {}) };
     }),
 
   verifyOtp: publicQuery
-    .input(z.object({ phone: z.string().min(9), code: z.string().min(4).max(8), name: z.string().optional() }))
+    .input(z.object({ phone: z.string().min(9), code: z.string().min(4).max(8), name: z.string().optional(), userType: z.enum(["farmer", "buyer", "aggregator"]).optional() }))
     .mutation(async ({ input, ctx }) => {
       const phone = normalizePhone(input.phone);
       const record: any = await otpCodes.findOne({ phone }).lean();
@@ -89,7 +100,7 @@ export const authRouter = createRouter({
       }
       await otpCodes.deleteMany({ phone });
 
-      const user = await findOrCreateFarmerByPhone(phone, input.name);
+      const user = await findOrCreateFarmerByPhone(phone, input.name, input.userType);
       const token = await signSessionToken({ unionId: user.unionId, clientId: "shamba-web" });
       setSessionCookie(ctx, token, Session.maxAgeMs / 1000);
 

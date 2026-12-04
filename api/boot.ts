@@ -124,6 +124,7 @@ app.post("/api/mpesa/callback", async (c) => {
 // ── PayPal: buyer's browser lands here after approving on PayPal's site ──
 app.get("/api/paypal/return", async (c) => {
   const paymentId = Number(c.req.query("paymentId"));
+  if (!paymentId || isNaN(paymentId)) return c.redirect("/?pay=error&provider=paypal", 302);
   await connectDb();
   const payment: any = await paypalPayments.findOne({ id: paymentId }).lean();
   if (!payment) return c.redirect("/?pay=error&provider=paypal", 302);
