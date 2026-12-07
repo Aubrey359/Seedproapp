@@ -85,7 +85,6 @@ function mapListing(l) {
     unit: l.quantityUnit || 'kg',
     farmer: l.farmerName || 'Verified Farmer',
     farmerId: l.farmerId,
-    farmerPhone: l.farmerPhone || '',
     county: l.location,
     rating: l.farmerRating || 4.5,
     ok: !!l.farmerVerified,
@@ -306,24 +305,10 @@ function renderFarmersPage() {
     : '<p style="grid-column:1/-1;text-align:center;padding:24px;color:var(--grey-text)">No verified farmers yet — check back soon.</p>';
 }
 
-// Kenyan numbers are stored as +2547XXXXXXXX after sign-in, but older or
-// bot-created accounts may hold 07XXXXXXXX / 7XXXXXXXX. wa.me needs the full
-// international form without "+", so normalise before opening the chat.
-function waDigits(phone) {
-  var d = String(phone || '').replace(/[^\d]/g, '');
-  if (!d) return '';
-  if (d.indexOf('254') === 0) return d;
-  if (d.charAt(0) === '0') return '254' + d.slice(1);
-  if (d.charAt(0) === '7' || d.charAt(0) === '1') return '254' + d;
-  return d;
-}
-
-function contactFarmer(phone, name, message) {
-  var digits = waDigits(phone);
-  if (!digits) { showToast('📵 ' + name + ' has no WhatsApp number on file'); return; }
-  var url = 'https://wa.me/' + digits +
-    '?text=' + encodeURIComponent(message || ('Habari ' + name + ', I found you on Shamba Sokoni. '));
-  window.open(url, '_blank', 'noopener');
+function contactFarmer(phone, name) {
+  if (!phone) { showToast('📵 No contact number on file for ' + name); return; }
+  var digits = phone.replace(/[^\d]/g, '');
+  window.open('https://wa.me/' + digits, '_blank', 'noopener');
 }
 
 /* ── FARMER UPDATES FEED (public feed on Farmer Next Door — any signed-in
@@ -647,7 +632,7 @@ function cardHTML(p) {
         '<button class="prod-add' + (inCart ? ' added' : '') + '" onclick="addToCart(event,' + p.id + ')">' +
           (inCart ? '✓ Added' : '+ Cart') +
         '</button>' +
-        '<button class="prod-wa" title="Chat with the farmer on WhatsApp" aria-label="Chat with the farmer on WhatsApp" data-crop-name="' + escChat(p.name) + '" data-farmer-phone="' + escChat(p.farmerPhone || '') + '" data-farmer-name="' + escChat(p.farmer) + '" onclick="event.stopPropagation();openWA(this.dataset.cropName,this.dataset.farmerPhone,this.dataset.farmerName)">💬</button>' +
+        '<button class="prod-wa" data-crop-name="' + escChat(p.name) + '" onclick="event.stopPropagation();openWA(this.dataset.cropName)">💬</button>' +
       '</div>' +
     '</div>' +
   '</div>';
@@ -2438,10 +2423,7 @@ function advancePlantingStatus(plantingId, status) {
   });
 }
 
-function openWA(cropName, phone, farmerName) {
-  contactFarmer(phone, farmerName || 'the farmer',
-    'Habari ' + (farmerName || '') + ', I am interested in your ' + cropName + ' on Shamba Sokoni. Is it still available?');
-}
+function openWA(name) { showToast('💬 Opening WhatsApp for ' + name + '…'); }
 function openBlog(url) { window.location.href = url || 'blog.html'; }
 /* ── BLOG (fertilizer ads + agricultural events, admin-managed) ── */
 var BLOG_TAB = '';
