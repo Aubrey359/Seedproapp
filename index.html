@@ -9,6 +9,17 @@
   <link rel="apple-touch-icon" href="/icons/icon-192.png" />
   <link rel="manifest" href="/manifest.webmanifest" />
   <meta name="theme-color" content="#0E6B3D" />
+  <script>
+    // Apply the saved light/dark choice before first paint so there is no flash.
+    (function () {
+      try {
+        if (localStorage.getItem('ss-theme') === 'dark') {
+          document.documentElement.setAttribute('data-theme', 'dark');
+          document.querySelector('meta[name="theme-color"]').setAttribute('content', '#0F2418');
+        }
+      } catch (e) {}
+    })();
+  </script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&family=Lato:wght@400;700&display=swap" rel="stylesheet" />
@@ -57,6 +68,10 @@
       <button onclick="handleSearch()">🔍</button>
     </div>
     <div class="nav-actions">
+      <button class="theme-toggle" id="themeToggle" onclick="toggleTheme()" aria-label="Switch between light and dark theme" title="Light / Dark">
+        <span class="icon" id="themeIcon">🌙</span>
+        <span class="label" id="themeLabel">Dark</span>
+      </button>
       <button class="icon-btn" onclick="toggleCart()">
         <span class="icon">🛒</span>
         <span class="label">Cart</span>
@@ -1248,6 +1263,7 @@
     <button onclick="moreGo('account')"><span>👤</span>My Account</button>
     <button onclick="moreGo('analytics')"><span>📊</span>Analytics</button>
     <button onclick="moreGo('recommendations')"><span>💡</span>AI Tips</button>
+    <button class="more-theme" onclick="toggleTheme()"><span id="themeIconMore">🌙</span><b id="themeLabelMore">Switch to dark theme · Mandhari ya giza</b></button>
   </div>
 </div>
 
@@ -1456,6 +1472,26 @@ function updateFarmerFeedFab(hide) {
   var fab = document.getElementById('farmerFeedFab');
   if (fab) fab.style.display = hide ? 'none' : '';
 }
+
+function currentTheme() { return document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light'; }
+function applyThemeUI() {
+  var dark = currentTheme() === 'dark';
+  var set = function (id, txt) { var e = document.getElementById(id); if (e) e.textContent = txt; };
+  set('themeIcon', dark ? '☀️' : '🌙'); set('themeLabel', dark ? 'Light' : 'Dark');
+  set('themeIconMore', dark ? '☀️' : '🌙');
+  set('themeLabelMore', dark ? 'Switch to light theme · Mandhari ya mwanga' : 'Switch to dark theme · Mandhari ya giza');
+  var m = document.querySelector('meta[name="theme-color"]');
+  if (m) m.setAttribute('content', dark ? '#0F2418' : '#0E6B3D');
+}
+function toggleTheme() {
+  var next = currentTheme() === 'dark' ? 'light' : 'dark';
+  if (next === 'dark') document.documentElement.setAttribute('data-theme', 'dark');
+  else document.documentElement.removeAttribute('data-theme');
+  try { localStorage.setItem('ss-theme', next); } catch (e) {}
+  applyThemeUI();
+  if (typeof showToast === 'function') showToast(next === 'dark' ? '🌙 Dark theme on' : '☀️ Light theme on');
+}
+document.addEventListener('DOMContentLoaded', applyThemeUI);
 
 function toggleMoreSheet(force) {
   var sh = document.getElementById('moreSheet'), ov = document.getElementById('moreOverlay');
