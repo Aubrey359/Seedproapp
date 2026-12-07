@@ -8,7 +8,7 @@
   <link rel="icon" type="image/svg+xml" href="/icon.svg" />
   <link rel="apple-touch-icon" href="/icons/icon-192.png" />
   <link rel="manifest" href="/manifest.webmanifest" />
-  <meta name="theme-color" content="#0A1710" />
+  <meta name="theme-color" content="#0E6B3D" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&family=Lato:wght@400;700&display=swap" rel="stylesheet" />
@@ -84,20 +84,13 @@
 
   <!-- HERO -->
   <div class="hero-banner">
-    <div class="hero-orb" style="width:220px;height:220px;right:-50px;top:-50px"></div>
-    <div class="hero-orb" style="width:140px;height:140px;right:60px;bottom:-60px"></div>
-    <div class="hero-float">
-      <div class="hero-float-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 8c-4 0-6 3-6 7a6 6 0 0012 0c0-4-2-7-6-7z"/><path d="M12 8V4"/><path d="M10 5c1-1.3 3-1.3 4 0"/></svg></div>
-      <div class="hero-float-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21V4"/><path d="M12 6l-3-2M12 6l3-2M12 10l-3-2M12 10l3-2M12 14l-3-2M12 14l3-2"/></svg></div>
-      <div class="hero-float-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 8c-3.5 0-6 2.8-6 6.5S9 21 12 21s6-2.8 6-6.5S15.5 8 12 8z"/><path d="M12 8c0-2 1-3.5 2.5-4"/><path d="M12 5.5c-.8-1-2-1-3-.5"/></svg></div>
-    </div>
     <div class="hero-content">
-      <div class="hero-tag">🌿 Kenya's #1 Farm Marketplace</div>
-      <h1 id="heroHeadline">Fresh Produce,<br/><em>Direct From Farmers</em></h1>
-      <p id="heroSubtext">Order verified farm produce straight from Kenyan farmers. No middlemen. Pay with M-Pesa. Delivered to your door.</p>
+      <div class="hero-tag">🌿 Kenya's Farmer Marketplace · Soko la Wakulima</div>
+      <h1 id="heroHeadline">Fresh from the shamba,<br/><em>straight to you</em></h1>
+      <p id="heroSubtext">Buy verified produce straight from Kenyan farmers. No middlemen. Pay with M-Pesa. Delivered to your door.</p>
       <div class="hero-btns">
-        <button class="btn-hero-white" onclick="showPage('shop')">🛒 Shop Now</button>
-        <button class="btn-hero-outline" onclick="showPage('sell')">Post Your Produce</button>
+        <button class="btn-hero-white" onclick="showPage('shop')">🛒 Buy Produce</button>
+        <button class="btn-hero-outline" onclick="showPage('sell')">🌱 Sell Your Harvest</button>
       </div>
       <div class="hero-trust">
         <div class="trust-item">✅ Verified Farmers</div>
@@ -105,6 +98,21 @@
         <div class="trust-item">🚚 Next-Day Delivery</div>
       </div>
     </div>
+  </div>
+
+  <!-- QUICK ACTIONS — big bilingual tiles for the four main jobs -->
+  <div class="quick-actions">
+    <div class="qa-head">
+      <div class="qa-greet">Karibu! 👋</div>
+      <div class="qa-title">What would you like to do today?</div>
+    </div>
+    <div class="qa-grid">
+      <button class="qa-tile qa-sell" onclick="showPage('sell')"><span class="qa-ico">🌾</span><span class="qa-sw">Uza Mazao</span><span class="qa-en">Sell your harvest</span></button>
+      <button class="qa-tile qa-buy" onclick="showPage('shop')"><span class="qa-ico">🛒</span><span class="qa-sw">Nunua</span><span class="qa-en">Buy fresh produce</span></button>
+      <button class="qa-tile qa-prices" onclick="showPage('prices')"><span class="qa-ico">📈</span><span class="qa-sw">Bei za Soko</span><span class="qa-en">Today's market prices</span></button>
+      <button class="qa-tile qa-scan" onclick="showPage('scan')"><span class="qa-ico">📸</span><span class="qa-sw">Pima Mmea</span><span class="qa-en">Scan &amp; verify a crop</span></button>
+    </div>
+    <a class="qa-whatsapp" href="https://wa.me/254794446287?text=Habari%20Shamba%20Sokoni%2C%20I%20want%20to%20sell%20my%20produce" target="_blank" rel="noopener">💬 No smartphone data? Sell via WhatsApp or SMS — no app needed</a>
   </div>
 
   <!-- STATS -->
@@ -131,16 +139,6 @@
     </div>
   </div>
 
-  <!-- PROMO BANNERS -->
-  <div class="promo-row">
-    <div class="promo-card promo-green" onclick="showPage('scan')">
-      <h3>Scan &amp; Verify</h3>
-      <p>AI verifies your crop — get a trusted badge &amp; sell faster</p>
-      <button class="promo-btn">Try Free →</button>
-      <span class="bg-emoji">📸</span>
-    </div>
-  </div>
-
   <!-- CATEGORIES -->
   <div style="background:var(--white);padding:14px 20px 4px">
     <div class="section-head" style="margin-bottom:10px">
@@ -150,28 +148,28 @@
   </div>
   <div class="cats-scroll">
     <button class="cat-card" onclick="showPage('shop')">
-      <div class="cat-icon-circle"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></svg></div><span>All Fresh</span>
+      <div class="cat-icon-circle cat-photo"><img src="/images/hero-farm-1.jpg" alt="" loading="lazy" /></div><span>All Fresh</span>
     </button>
     <button class="cat-card" onclick="shopCat('vegetables')">
-      <div class="cat-icon-circle"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 8c-4 0-6 3-6 7a6 6 0 0012 0c0-4-2-7-6-7z"/><path d="M12 8V4"/><path d="M10 5c1-1.3 3-1.3 4 0"/></svg></div><span>Vegetables</span>
+      <div class="cat-icon-circle cat-photo"><img src="/images/crop-tomato.jpg" alt="" loading="lazy" /></div><span>Vegetables</span>
     </button>
     <button class="cat-card" onclick="shopCat('grains')">
-      <div class="cat-icon-circle"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21V4"/><path d="M12 6l-3-2M12 6l3-2M12 10l-3-2M12 10l3-2M12 14l-3-2M12 14l3-2"/></svg></div><span>Grains</span>
+      <div class="cat-icon-circle cat-photo"><img src="/images/crop-maize.jpg" alt="" loading="lazy" /></div><span>Grains</span>
     </button>
     <button class="cat-card" onclick="shopCat('fruits')">
-      <div class="cat-icon-circle"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 8c-3.5 0-6 2.8-6 6.5S9 21 12 21s6-2.8 6-6.5S15.5 8 12 8z"/><path d="M12 8c0-2 1-3.5 2.5-4"/><path d="M12 5.5c-.8-1-2-1-3-.5"/></svg></div><span>Fruits</span>
+      <div class="cat-icon-circle cat-photo"><img src="/images/crop-avocado.jpg" alt="" loading="lazy" /></div><span>Fruits</span>
     </button>
     <button class="cat-card" onclick="shopCat('cash_crops')">
-      <div class="cat-icon-circle"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 9h11v6a4 4 0 01-4 4H9a4 4 0 01-4-4V9z"/><path d="M16 10h1.5a2 2 0 010 4H16"/><path d="M8 6c0-1 .7-1 .7-2S8 3 8 3"/><path d="M11.5 6c0-1 .7-1 .7-2s-.7-1-.7-2"/></svg></div><span>Cash Crops</span>
+      <div class="cat-icon-circle cat-photo"><img src="/images/crop-coffee.jpg" alt="" loading="lazy" /></div><span>Cash Crops</span>
     </button>
     <button class="cat-card" onclick="shopCat('legumes')">
-      <div class="cat-icon-circle"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 12c0-5 3-8 7-8 3 0 5 2 5 5 0 6-6 11-11 11-1.5 0-2-1-2-2 0-3 1-4 1-6z"/><circle cx="11" cy="10" r="1"/><circle cx="9" cy="14" r="1"/></svg></div><span>Legumes</span>
+      <div class="cat-icon-circle cat-photo"><img src="/images/crop-beans.jpg" alt="" loading="lazy" /></div><span>Legumes</span>
     </button>
     <button class="cat-card" onclick="shopCat('vegetables')">
-      <div class="cat-icon-circle"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20c0-6 2-10 6-12-1 6-2 10-6 12z"/><path d="M12 20c0-6-2-10-6-12 1 6 2 10 6 12z"/><path d="M12 20V10"/></svg></div><span>Leafy Greens</span>
+      <div class="cat-icon-circle cat-photo"><img src="/images/crop-sukuma.jpg" alt="" loading="lazy" /></div><span>Leafy Greens</span>
     </button>
     <button class="cat-card" onclick="shopCat('grains')">
-      <div class="cat-icon-circle"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16a8 8 0 01-16 0z"/><path d="M12 12V4"/><path d="M9 9l1.5-3M15 9l-1.5-3"/></svg></div><span>Rice</span>
+      <div class="cat-icon-circle cat-photo"><img src="/images/crop-rice.jpg" alt="" loading="lazy" /></div><span>Rice</span>
     </button>
   </div>
 
@@ -1221,7 +1219,7 @@
     <p>Your produce is now live on Shamba Sokoni. Buyers across Kenya can see and order your listing.</p>
     <div class="success-actions">
       <button class="btn-primary" style="width:100%;height:44px;justify-content:center" onclick="showPage('shop')">View My Listing →</button>
-      <button class="btn-primary" style="width:100%;height:44px;justify-content:center;background:var(--g-orange)" onclick="resetForm()">Post Another Listing</button>
+      <button class="btn-primary" style="width:100%;height:44px;justify-content:center;background:var(--g-orange);color:#3A2A00" onclick="resetForm()">Post Another Listing</button>
     </div>
   </div>
 </div>
@@ -1230,13 +1228,27 @@
 <div class="mob-nav">
   <button class="mob-nav-btn active" id="mn-home" onclick="showPage('home')"><span class="mn-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12l9-9 9 9"/><path d="M5 10v10a1 1 0 001 1h4v-6h4v6h4a1 1 0 001-1V10"/></svg></span>Home</button>
   <button class="mob-nav-btn" id="mn-shop" onclick="showPage('shop')"><span class="mn-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 7h12l1.2 13.2a1 1 0 01-1 1.8H5.8a1 1 0 01-1-1.8L6 7z"/><path d="M9 10V6a3 3 0 016 0v4"/></svg></span>Shop</button>
-  <button class="mob-nav-btn" id="mn-farmers" onclick="showPage('farmers')"><span class="mn-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 20c0-3.5 2.5-6 5.5-6s5.5 2.5 5.5 6"/><circle cx="17" cy="9" r="2.6"/><path d="M15.5 20c.3-2.8 2-5 4.5-5.2"/></svg></span>Farmers</button>
-  <button class="mob-nav-btn" id="mn-prices" onclick="showPage('prices')"><span class="mn-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/></svg></span>Prices</button>
-  <button class="mob-nav-btn" id="mn-scan" onclick="showPage('scan')"><span class="mn-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8V6a2 2 0 012-2h2"/><path d="M16 4h2a2 2 0 012 2v2"/><path d="M20 16v2a2 2 0 01-2 2h-2"/><path d="M8 20H6a2 2 0 01-2-2v-2"/><circle cx="12" cy="12" r="3"/></svg></span>Scan</button>
-  <button class="mob-nav-btn" id="mn-sell" onclick="showPage('sell')"><span class="mn-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 21c0-9 5-16 15-16 0 10-6 16-15 16z"/><path d="M5 21c2-5 6-9 11-12"/></svg></span>Sell</button>
-  <button class="mob-nav-btn" id="mn-farm" onclick="showPage('farm')"><span class="mn-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21V4"/><path d="M12 6l-3-2M12 6l3-2M12 10l-3-2M12 10l3-2M12 14l-3-2M12 14l3-2"/></svg></span>Farm</button>
+  <button class="mob-nav-btn mn-sell-btn" id="mn-sell" onclick="showPage('sell')"><span class="mn-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 21c0-9 5-16 15-16 0 10-6 16-15 16z"/><path d="M5 21c2-5 6-9 11-12"/></svg></span>Sell</button>
   <button class="mob-nav-btn" id="mn-orders" onclick="showPage('orders')"><span class="mn-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8l-9-5-9 5 9 5 9-5z"/><path d="M3 8v8l9 5 9-5V8"/><path d="M12 13v8"/></svg></span>Orders</button>
-  <button class="mob-nav-btn" id="mn-chat" onclick="showPage('chat')"><span class="mn-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l1.6 5.4L19 9l-5.4 1.6L12 16l-1.6-5.4L5 9l5.4-1.6L12 2z"/><circle cx="18.5" cy="17" r="1.3" fill="currentColor" stroke="none"/></svg></span>Ask AI</button>
+  <button class="mob-nav-btn" id="mn-more" onclick="toggleMoreSheet()"><span class="mn-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg></span>More</button>
+</div>
+
+<!-- MORE SHEET (mobile) — every page not in the 5-button bottom bar -->
+<div class="more-overlay" id="moreOverlay" onclick="toggleMoreSheet(false)"></div>
+<div class="more-sheet" id="moreSheet" role="dialog" aria-label="More pages">
+  <div class="more-grab"></div>
+  <div class="more-title">Menu · Orodha</div>
+  <div class="more-grid">
+    <button onclick="moreGo('farmers')"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 20c0-3.5 2.5-6 5.5-6s5.5 2.5 5.5 6"/><circle cx="17" cy="9" r="2.6"/><path d="M15.5 20c.3-2.8 2-5 4.5-5.2"/></svg></span>Farmers</button>
+    <button onclick="moreGo('prices')"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/></svg></span>Prices</button>
+    <button onclick="moreGo('scan')"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8V6a2 2 0 012-2h2"/><path d="M16 4h2a2 2 0 012 2v2"/><path d="M20 16v2a2 2 0 01-2 2h-2"/><path d="M8 20H6a2 2 0 01-2-2v-2"/><circle cx="12" cy="12" r="3"/></svg></span>Scan Plant</button>
+    <button onclick="moreGo('farm')"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21V4"/><path d="M12 6l-3-2M12 6l3-2M12 10l-3-2M12 10l3-2M12 14l-3-2M12 14l3-2"/></svg></span>My Farm</button>
+    <button onclick="moreGo('chat')"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l1.6 5.4L19 9l-5.4 1.6L12 16l-1.6-5.4L5 9l5.4-1.6L12 2z"/><circle cx="18.5" cy="17" r="1.3" fill="currentColor" stroke="none"/></svg></span>Ask AI</button>
+    <button onclick="moreGo('blog')"><span>📰</span>Blog</button>
+    <button onclick="moreGo('account')"><span>👤</span>My Account</button>
+    <button onclick="moreGo('analytics')"><span>📊</span>Analytics</button>
+    <button onclick="moreGo('recommendations')"><span>💡</span>AI Tips</button>
+  </div>
 </div>
 
 <!-- FARMER UPDATES FLOATING ICON — persistent quick access to the public
@@ -1406,8 +1418,9 @@ function showPage(name) {
   if (nl) nl.classList.add('active');
   // Mobile nav active state
   document.querySelectorAll('.mob-nav-btn').forEach(function(b){ b.classList.remove('active'); });
-  var mn = document.getElementById('mn-' + name);
+  var mn = document.getElementById('mn-' + name) || document.getElementById('mn-more');
   if (mn) mn.classList.add('active');
+  toggleMoreSheet(false);
   // Keep URL hash in sync so the page is deep-linkable and back/forward works
   if (('#' + name) !== location.hash) {
     try { history.replaceState(null, '', '#' + name); } catch (e) { location.hash = name; }
@@ -1443,6 +1456,14 @@ function updateFarmerFeedFab(hide) {
   var fab = document.getElementById('farmerFeedFab');
   if (fab) fab.style.display = hide ? 'none' : '';
 }
+
+function toggleMoreSheet(force) {
+  var sh = document.getElementById('moreSheet'), ov = document.getElementById('moreOverlay');
+  if (!sh) return;
+  var open = typeof force === 'boolean' ? force : !sh.classList.contains('open');
+  sh.classList.toggle('open', open); ov.classList.toggle('open', open);
+}
+function moreGo(name) { toggleMoreSheet(false); showPage(name); }
 
 function pageFromHash() {
   var h = (location.hash || '').replace(/^#/, '');
