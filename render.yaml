@@ -112,6 +112,11 @@ services:
         sync: false
       - key: WHATSAPP_NUMBER
         sync: false
+      # Name of a Meta-approved "Authentication" template for login codes.
+      # Without it, WhatsApp codes only reach people who messaged the bot in
+      # the last 24 hours. Add it in the Dashboard's Environment tab.
+      - key: WHATSAPP_OTP_TEMPLATE
+        sync: false
       # Generated here so the default "shamba-verify" is never used in
       # production. Copy the value from the dashboard into the Meta app's
       # webhook config — the two must match.

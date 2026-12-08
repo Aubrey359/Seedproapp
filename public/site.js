@@ -1102,11 +1102,11 @@ var RESEND_COOLDOWN_SECONDS = 25;
 /* Shared 3D-style icon markup for the auth buttons — kept as a constant so
    requestOtpCode()/verifyOtpCode() can restore the icon (not just plain
    text) when they reset button content after a request finishes. */
-// SMS (Africa's Talking) is the only channel with a real provider configured
-// right now — WhatsApp has no Business API connected, so requestOtp "sends"
-// it but nothing is ever delivered. Only SMS is offered until a real
-// WhatsApp provider is connected (the backend still accepts a "whatsapp"
-// channel unchanged, so re-adding a link for it later is a frontend-only change).
+// SMS (Africa's Talking) is always offered. WhatsApp is offered only when the
+// server reports a real WhatsApp provider is connected (auth.otpChannels) —
+// otherwise a WhatsApp "send" would never reach anyone.
+var _waOtpAvailable = false;
+var WA_BTN_HTML = '<svg class="auth-submit-icon" viewBox="0 0 24 24"><path d="M12 2a10 10 0 00-8.6 15.1L2 22l5-1.3A10 10 0 1012 2z" fill="rgba(255,255,255,.95)"/><path d="M8.6 7.5c.2-.4.4-.4.7-.4h.5c.2 0 .4 0 .6.5l.8 1.9c.1.2 0 .4-.1.6l-.5.6c-.1.1-.2.3 0 .5.5.9 1.6 2.1 3 2.7.2.1.4.1.5-.1l.7-.8c.2-.2.3-.2.6-.1l1.8.9c.3.1.4.2.4.4 0 .5-.2 1.3-1 1.7-.7.4-1.6.5-3.4-.3-2.3-1-3.9-3.4-4.1-3.6-.2-.3-1.1-1.4-1.1-2.7 0-1.2.6-1.8.9-2.1z" fill="#25D366"/></svg>Send Code via WhatsApp';
 var SMS_BTN_HTML = '<svg class="auth-submit-icon" viewBox="0 0 24 24"><path d="M4 4h16a2 2 0 012 2v9a2 2 0 01-2 2H9l-5 4v-4H4a2 2 0 01-2-2V6a2 2 0 012-2z" fill="rgba(255,255,255,.95)"/></svg>Send Code via SMS';
 var VERIFY_BTN_HTML = '<svg class="auth-submit-icon" viewBox="0 0 24 24"><path d="M12 2l7 3v6c0 5-3 8.5-7 11-4-2.5-7-6-7-11V5l7-3z" fill="rgba(255,255,255,.95)"/><path d="M8.5 12.5l2.3 2.3 4.7-5" stroke="#4A6B4D" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>Verify &amp; Continue';
 
@@ -1131,6 +1131,7 @@ function enterApp() {
       '<div id="auth-step-phone">',
         '<div class="auth-field"><label>Phone Number</label><input type="tel" id="authPhone" placeholder="e.g. 0712 345 678" /></div>',
         '<button class="auth-submit" id="authSendBtn" onclick="requestOtpCode(\'sms\')">' + SMS_BTN_HTML + '</button>',
+        '<button class="auth-submit auth-submit-wa" id="authWaBtn" style="display:none" onclick="requestOtpCode(\'whatsapp\')">' + WA_BTN_HTML + '</button>',
       '</div>',
       /* STEP 2: code */
       '<div id="auth-step-code" style="display:none">',
@@ -1145,6 +1146,22 @@ function enterApp() {
   ].join('');
   document.body.appendChild(modal);
   requestAnimationFrame(function(){ modal.classList.add('open'); });
+  loadOtpChannels();
+}
+
+// Asks the server whether WhatsApp codes can actually be delivered, and
+// reveals the WhatsApp button only if so.
+function loadOtpChannels() {
+  fetch('/api/trpc/auth.otpChannels')
+    .then(function(r){ return r.json(); })
+    .then(function(data) {
+      var c = data && data.result && data.result.data && data.result.data.json;
+      _waOtpAvailable = !!(c && c.whatsapp);
+      var waBtn = document.getElementById('authWaBtn');
+      if (waBtn) waBtn.style.display = _waOtpAvailable ? '' : 'none';
+      renderResendRow();
+    })
+    .catch(function() {});
 }
 
 function closeAuth() {
@@ -1177,9 +1194,16 @@ function startResendCountdown() {
 function renderResendRow() {
   var row = document.getElementById('authResendRow');
   if (!row) return;
-  row.innerHTML = _resendSecondsLeft > 0
-    ? 'Resend code in ' + _resendSecondsLeft + 's'
-    : '<span class="auth-resend-link" onclick="resendOtpCode()">↻ Resend Code</span>';
+  if (_resendSecondsLeft > 0) { row.innerHTML = 'Resend code in ' + _resendSecondsLeft + 's'; return; }
+  var html = '<span class="auth-resend-link" onclick="resendOtpCode()">↻ Resend Code</span>';
+  // Didn't arrive? Offer the other channel — mainly for SMS that a network
+  // (e.g. Safaricom) accepts but never delivers.
+  if (_waOtpAvailable) {
+    html += _authChannel === 'whatsapp'
+      ? '<div class="auth-switch">Didn\'t get it? <span class="auth-resend-link" onclick="requestOtpCode(\'sms\')">Send by SMS instead</span></div>'
+      : '<div class="auth-switch">Didn\'t get the SMS? <span class="auth-resend-link" onclick="requestOtpCode(\'whatsapp\')">Send via WhatsApp instead</span></div>';
+  }
+  row.innerHTML = html;
 }
 
 function resendOtpCode() {
@@ -1193,11 +1217,17 @@ function requestOtpCode(channel) {
   channel = channel === 'whatsapp' ? 'whatsapp' : 'sms';
   var phone = (document.getElementById('authPhone')||{}).value || '';
   if (!phone.trim()) { showToast('⚠️ Please enter your phone number'); return; }
-  var btn = document.getElementById('authSendBtn');
-  var smsLink = document.getElementById('authSmsLink');
-  var sendingText = channel === 'whatsapp' ? '⏳ Sending…' : '⏳ Sending SMS…';
-  btn.textContent = sendingText; btn.disabled = true;
-  if (smsLink) smsLink.style.pointerEvents = 'none';
+  var smsBtn = document.getElementById('authSendBtn');
+  var waBtn = document.getElementById('authWaBtn');
+  var btn = channel === 'whatsapp' && waBtn ? waBtn : smsBtn;
+  function resetButtons() {
+    smsBtn.innerHTML = SMS_BTN_HTML; smsBtn.disabled = false;
+    if (waBtn) { waBtn.innerHTML = WA_BTN_HTML; waBtn.disabled = false; }
+  }
+  btn.textContent = channel === 'whatsapp' ? '⏳ Sending…' : '⏳ Sending SMS…';
+  smsBtn.disabled = true; if (waBtn) waBtn.disabled = true;
+  var row = document.getElementById('authResendRow');
+  if (row && document.getElementById('auth-step-code').style.display !== 'none') row.innerHTML = 'Sending…';
   fetch('/api/trpc/auth.requestOtp', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -1205,20 +1235,21 @@ function requestOtpCode(channel) {
   })
   .then(function(r){ return r.json(); })
   .then(function(data) {
-    btn.innerHTML = SMS_BTN_HTML; btn.disabled = false;
-    if (smsLink) smsLink.style.pointerEvents = '';
+    resetButtons();
     if (data.error) throw new Error(data.error.message || 'Could not send code');
+    var res = (data.result && data.result.data && data.result.data.json) || {};
+    var used = res.channel === 'whatsapp' ? 'whatsapp' : 'sms';
     _authPhone = phone;
-    _authChannel = channel;
+    _authChannel = used;
     document.getElementById('auth-step-phone').style.display = 'none';
     document.getElementById('auth-step-code').style.display = '';
-    document.getElementById('authCodeSentTo').textContent = 'Code sent to ' + phone + (channel === 'whatsapp' ? ' via WhatsApp' : ' via SMS');
-    showToast(channel === 'whatsapp' ? '📲 Check WhatsApp for your code' : '💬 Check your SMS inbox for your code');
+    document.getElementById('authCodeSentTo').textContent = 'Code sent to ' + phone + (used === 'whatsapp' ? ' via WhatsApp' : ' via SMS');
+    if (res.fellBack) showToast(used === 'whatsapp' ? '📲 SMS failed, so we sent your code on WhatsApp' : '💬 WhatsApp failed, so we sent your code by SMS');
+    else showToast(used === 'whatsapp' ? '📲 Check WhatsApp for your code' : '💬 Check your SMS inbox for your code');
     startResendCountdown();
   })
   .catch(function(err) {
-    btn.innerHTML = SMS_BTN_HTML; btn.disabled = false;
-    if (smsLink) smsLink.style.pointerEvents = '';
+    resetButtons();
     renderResendRow(); // undo the "Sending…" state a resend attempt shows, so retry is possible
     showToast('❌ ' + (err.message || 'Could not send code'));
   });

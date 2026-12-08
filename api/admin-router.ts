@@ -1,5 +1,6 @@
 // Admin dashboard REST API (separate from the tRPC app).
 // Every route is gated by the x-admin-key header (env.adminKey).
+import { isWhatsAppConfigured } from "./whatsapp/send";
 import { Hono } from "hono";
 import { env } from "./lib/env";
 import { connectDb } from "./lib/db";
@@ -68,6 +69,11 @@ admin.get("/integrations-status", (c) => {
       apiKeySet: !!at.apiKey,
       apiKeyLength: at.apiKey ? at.apiKey.length : 0,
       senderId: at.senderId || null,
+    },
+    whatsapp: {
+      provider: env.whatsapp.provider || null,
+      configured: isWhatsAppConfigured(),
+      otpTemplate: env.whatsapp.otpTemplate || null,
     },
   });
 });

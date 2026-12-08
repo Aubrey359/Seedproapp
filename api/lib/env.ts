@@ -34,6 +34,12 @@ export const env = {
     phoneId:     optional("WHATSAPP_PHONE_ID"),                 // Meta phone number id
     number:      optional("WHATSAPP_NUMBER"),                   // sender number (Twilio / display)
     verifyToken: optional("WHATSAPP_VERIFY_TOKEN") || "shamba-verify",
+    // Meta only delivers a business-initiated message (like a login code) to
+    // someone who hasn't messaged us in the last 24h if it uses an approved
+    // template. Name of an approved "Authentication" template; without one,
+    // WhatsApp codes only reach people who've recently chatted with the bot.
+    otpTemplate:     optional("WHATSAPP_OTP_TEMPLATE"),
+    otpTemplateLang: optional("WHATSAPP_OTP_TEMPLATE_LANG") || "en",
   },
 
   // SMS fallback for OTP — for farmers on basic phones without WhatsApp.

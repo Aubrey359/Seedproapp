@@ -7,7 +7,7 @@ import { getSessionCookieOptions } from "./lib/cookies";
 import { createRouter, authedQuery, publicQuery } from "./middleware";
 import { otpCodes, users, mpesaPayments, siteSettings, nextSeq } from "@db/schema";
 import { findOrCreateFarmerByPhone } from "./lib/identity";
-import { sendWhatsApp, sendSms } from "./whatsapp/send";
+import { sendWhatsAppOtp, sendSms, isWhatsAppConfigured } from "./whatsapp/send";
 import { signSessionToken } from "./kimi/session";
 import { stkPush, normalizePhone as normalizeMpesaPhone } from "./lib/mpesa";
 import { polygonAcres } from "./lib/geo";
@@ -29,6 +29,10 @@ function normalizePhone(raw: string): string {
   if (digits.startsWith("+254")) return digits;
   if (digits.startsWith("254")) return "+" + digits;
   if (digits.startsWith("0")) return "+254" + digits.slice(1);
+  // 9 digits with no leading 0 (712345678 / 112345678): a Kenyan number typed
+  // without its trunk prefix. Previously this became "+712345678", which no
+  // network delivers to.
+  if (/^[17]\d{8}$/.test(digits)) return "+254" + digits;
   return digits.startsWith("+") ? digits : "+" + digits;
 }
 
@@ -49,6 +53,10 @@ function setSessionCookie(ctx: { req: Request; resHeaders: Headers }, token: str
 export const authRouter = createRouter({
   me: authedQuery.query((opts) => opts.ctx.user),
 
+  // Which ways of receiving a login code actually work on this server, so the
+  // sign-in screen only offers WhatsApp once a real provider is connected.
+  otpChannels: publicQuery.query(() => ({ sms: true, whatsapp: isWhatsAppConfigured() })),
+
   requestOtp: publicQuery
     .input(z.object({ phone: z.string().min(9), channel: z.enum(["whatsapp", "sms"]).default("whatsapp") }))
     .mutation(async ({ input }) => {
@@ -64,11 +72,28 @@ export const authRouter = createRouter({
         { upsert: true },
       );
       const message = `Your Shamba Sokoni verification code is ${code}. It expires in 5 minutes.`;
-      // Fire-and-forget, same convention as listing/order WhatsApp notifications —
-      // both send functions already swallow their own errors and log them.
-      if (input.channel === "sms") sendSms(phone, message).catch(() => {});
-      else sendWhatsApp(phone, message).catch(() => {});
-      return { sent: true, channel: input.channel };
+      const send = (channel: "sms" | "whatsapp") =>
+        channel === "sms" ? sendSms(phone, message) : sendWhatsAppOtp(phone, code, message);
+
+      // Try the channel the user picked; if the provider rejects it (e.g.
+      // Africa's Talking refusing a Safaricom number), fall back to the other
+      // one when it's available. Only report "sent" when something was accepted.
+      let channel = input.channel === "whatsapp" && !isWhatsAppConfigured() ? "sms" : input.channel;
+      let sent = await send(channel);
+      const other = channel === "sms" ? "whatsapp" : "sms";
+      if (!sent && (other === "sms" || isWhatsAppConfigured())) {
+        sent = await send(other);
+        if (sent) channel = other;
+      }
+      if (!sent) {
+        // Clear the code so the resend cooldown doesn't block an immediate retry.
+        await otpCodes.deleteOne({ phone });
+        throw new TRPCError({
+          code: "INTERNAL_SERVER_ERROR",
+          message: "We couldn't send your code right now. Please check the number and try again in a moment.",
+        });
+      }
+      return { sent: true, channel, fellBack: channel !== input.channel };
     }),
 
   verifyOtp: publicQuery
