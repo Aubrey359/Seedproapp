@@ -24,7 +24,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&family=Lato:wght@400;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
-  <link rel="stylesheet" href="/site.css" />
+  <link rel="stylesheet" href="/site.css?v=20261209" />
   <style>
     .page { display: none; }
     .page.active { display: block; }
@@ -462,8 +462,8 @@
   <div class="chat-signin-gate" id="farmSignInGate">
     <div class="chat-gate-icon"><svg class=ic aria-hidden=true><use href=#i-lock></use></svg></div>
     <h3>Sign in to track your farm</h3>
-    <p>Log your plantings and see day-by-day guidance for each one — sign in with your phone number, it's free.</p>
-    <button class="btn-sell" onclick="enterApp()"><svg class=ic aria-hidden=true><use href=#i-smartphone></use></svg> Sign In</button>
+    <p>Log your plantings and see day-by-day guidance for each one — sign in with Google, it's free.</p>
+    <button class="btn-sell" onclick="enterApp()"><svg class=ic aria-hidden=true><use href=#i-user></use></svg> Sign In</button>
   </div>
 
   <div id="farmWrap" style="display:none;padding:16px;max-width:640px;margin:0 auto">
@@ -534,8 +534,8 @@
   <div class="chat-signin-gate" id="ordersSignInGate">
     <div class="chat-gate-icon"><svg class=ic aria-hidden=true><use href=#i-lock></use></svg></div>
     <h3>Sign in to see your orders</h3>
-    <p>Track every order from pending to delivered — sign in with your phone number, it's free.</p>
-    <button class="btn-sell" onclick="enterApp()"><svg class=ic aria-hidden=true><use href=#i-smartphone></use></svg> Sign In</button>
+    <p>Track every order from pending to delivered — sign in with Google, it's free.</p>
+    <button class="btn-sell" onclick="enterApp()"><svg class=ic aria-hidden=true><use href=#i-user></use></svg> Sign In</button>
   </div>
 
   <div id="ordersWrap" style="display:none;padding:16px;max-width:640px;margin:0 auto">
@@ -574,8 +574,8 @@
   <div class="chat-signin-gate" id="accountSignInGate">
     <div class="chat-gate-icon"><svg class=ic aria-hidden=true><use href=#i-lock></use></svg></div>
     <h3>Sign in to view your account</h3>
-    <p>Sign in with your phone number to manage your profile — it's free.</p>
-    <button class="btn-sell" onclick="enterApp()"><svg class=ic aria-hidden=true><use href=#i-smartphone></use></svg> Sign In</button>
+    <p>Sign in with Google to manage your profile — it's free.</p>
+    <button class="btn-sell" onclick="enterApp()"><svg class=ic aria-hidden=true><use href=#i-user></use></svg> Sign In</button>
   </div>
 
   <div id="accountWrap" style="display:none;padding:16px;max-width:640px;margin:0 auto">
@@ -652,8 +652,8 @@
   <div class="chat-signin-gate" id="analyticsSignInGate" style="display:none">
     <div class="chat-gate-icon"><svg class=ic aria-hidden=true><use href=#i-lock></use></svg></div>
     <h3>Sign in to view your analytics</h3>
-    <p>Sign in with your phone number — it's free.</p>
-    <button class="btn-sell" onclick="enterApp()"><svg class=ic aria-hidden=true><use href=#i-smartphone></use></svg> Sign In</button>
+    <p>Sign in with Google — it's free.</p>
+    <button class="btn-sell" onclick="enterApp()"><svg class=ic aria-hidden=true><use href=#i-user></use></svg> Sign In</button>
   </div>
 
   <div class="chat-signin-gate" id="analyticsPremiumGate" style="display:none">
@@ -698,8 +698,8 @@
   <div class="chat-signin-gate" id="recsSignInGate" style="display:none">
     <div class="chat-gate-icon"><svg class=ic aria-hidden=true><use href=#i-lock></use></svg></div>
     <h3>Sign in for personalized recommendations</h3>
-    <p>Sign in with your phone number — it's free.</p>
-    <button class="btn-sell" onclick="enterApp()"><svg class=ic aria-hidden=true><use href=#i-smartphone></use></svg> Sign In</button>
+    <p>Sign in with Google — it's free.</p>
+    <button class="btn-sell" onclick="enterApp()"><svg class=ic aria-hidden=true><use href=#i-user></use></svg> Sign In</button>
   </div>
 
   <div class="chat-signin-gate" id="recsPremiumGate" style="display:none">
@@ -1190,8 +1190,8 @@
       <div class="chat-signin-gate" id="chatSignInGate">
         <div class="chat-gate-icon"><svg class=ic aria-hidden=true><use href=#i-lock></use></svg></div>
         <h3 id="chatGateTitle">Sign in to chat</h3>
-        <p id="chatGateText">Zao remembers your conversation when you're signed in — with your phone number, it's free. You can also chat as a guest right away.</p>
-        <button class="btn-sell" id="chatGateBtn" onclick="enterApp()"><svg class=ic aria-hidden=true><use href=#i-smartphone></use></svg> Sign In</button>
+        <p id="chatGateText">Zao remembers your conversation when you're signed in with Google — it's free. You can also chat as a guest right away.</p>
+        <button class="btn-sell" id="chatGateBtn" onclick="enterApp()"><svg class=ic aria-hidden=true><use href=#i-user></use></svg> Sign In</button>
       </div>
 
       <div class="chat-wrap" id="chatWrap" style="display:none">
@@ -1316,7 +1316,7 @@
     </div>
     <div class="farmer-compose-signin" id="farmerComposeSignin" style="display:none">
       <span>Sign in to post for buyers to see.</span>
-      <button class="btn-sell" onclick="enterApp()"><svg class=ic aria-hidden=true><use href=#i-smartphone></use></svg> Sign In</button>
+      <button class="btn-sell" onclick="enterApp()"><svg class=ic aria-hidden=true><use href=#i-user></use></svg> Sign In</button>
     </div>
 
     <div class="farmer-feed-list" id="farmerFeedList"><p style="text-align:center;padding:20px;color:var(--grey-text);font-size:12.5px">Loading updates…</p></div>
@@ -1410,7 +1410,7 @@
 <div id="root"></div>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
-<script src="/site.js" onerror="var s=document.createElement('script');s.src='public/site.js';document.head.appendChild(s)"></script>
+<script src="/site.js?v=20261209" onerror="var s=document.createElement('script');s.src='public/site.js';document.head.appendChild(s)"></script>
 <script>
 // @ts-nocheck — browser glue. Shared helpers (renderHomeGrid, renderShopGrid, setCat,
 // showToast, updateCart, enterApp, toggleCart, checkout, etc.) are defined globally in

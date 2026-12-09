@@ -1133,28 +1133,18 @@ function enterApp() {
         '<path d="M12 13c0-4.5 3.5-7 8-7 0 4.5-3.5 7-8 7z" fill="rgba(255,255,255,.75)"/>' +
       '</svg></div>',
       '<h2 class="auth-title">Welcome to Shamba Sokoni</h2>',
-      '<p class="auth-sub" id="authSub">Kenya\'s #1 Farm Marketplace</p>',
-      /* STEP 1: Google (or, if Google can't load, phone + code) */
+      '<p class="auth-sub" id="authSub">Sign in with your Google account to continue</p>',
+      /* Google is the only way to sign in. */
       '<div id="auth-step-phone">',
         '<p class="auth-sub" id="authLoadingNote">Loading sign-in…</p>',
-        '<div id="authPhoneFields" style="display:none">',
-        '<div class="auth-field"><label>Phone Number</label><input type="tel" id="authPhone" placeholder="e.g. 0712 345 678" /></div>',
-        '<button class="auth-submit" id="authSendBtn" onclick="requestOtpCode(\'sms\')">' + SMS_BTN_HTML + '</button>',
-        '<button class="auth-submit auth-submit-wa" id="authWaBtn" style="display:none" onclick="requestOtpCode(\'whatsapp\')">' + WA_BTN_HTML + '</button>',
+        '<div id="authUnavailable" class="auth-note" style="display:none">',
+          'Google sign-in couldn\'t load. Check your internet connection, or turn off any ad or tracker blocker for this site, then ',
+          '<span class="auth-resend-link" onclick="retryGoogleSignIn()">try again</span>.',
         '</div>',
         '<div id="authGoogleWrap" style="display:none">',
           '<div id="authGoogleBtn" class="auth-google-btn"></div>',
           '<p class="auth-note">After signing in you can add your WhatsApp number so buyers can reach you.</p>',
         '</div>',
-      '</div>',
-      /* STEP 2: code */
-      '<div id="auth-step-code" style="display:none">',
-        '<p class="auth-sub" id="authCodeSentTo"></p>',
-        '<div class="auth-field"><label>Your Name <span style="font-weight:400">(first time only)</span></label><input type="text" id="authName" placeholder="e.g. James Mwangi" /></div>',
-        '<div class="auth-field"><label>6-Digit Code</label><input type="text" inputmode="numeric" maxlength="6" id="authCode" placeholder="123456" /></div>',
-        '<button class="auth-submit" id="authVerifyBtn" onclick="verifyOtpCode()">' + VERIFY_BTN_HTML + '</button>',
-        '<div class="auth-resend" id="authResendRow"></div>',
-        '<div class="auth-forgot" onclick="backToPhoneStep()">↩ Use a different number</div>',
       '</div>',
     '</div>'
   ].join('');
@@ -1184,10 +1174,19 @@ function loadOtpChannels() {
 // when Google isn't configured or its button can't load (e.g. blocked by
 // the browser), so nobody is ever left without a way to sign in.
 function showPhoneSignIn() {
+  // Phone/SMS sign-in has been removed; if Google can't load, say so plainly.
   var note = document.getElementById('authLoadingNote');
-  var fields = document.getElementById('authPhoneFields');
+  var msg = document.getElementById('authUnavailable');
   if (note) note.style.display = 'none';
-  if (fields) fields.style.display = '';
+  if (msg) msg.style.display = '';
+}
+function retryGoogleSignIn() {
+  var note = document.getElementById('authLoadingNote');
+  var msg = document.getElementById('authUnavailable');
+  if (msg) msg.style.display = 'none';
+  if (note) note.style.display = '';
+  _googleScriptPromise = null;
+  loadOtpChannels();
 }
 
 /* ── Sign in with Google ─────────────────────────────────────
@@ -1425,7 +1424,7 @@ var CHAT_UI_STRINGS = {
     heroSubtitle: 'Get instant advice on crop care, pests, planting schedules and more — any time.',
     onlineStatus: 'Online · Replies instantly',
     gateTitle: 'Sign in to chat',
-    gateText: "Zao remembers your conversation when you're signed in — with your phone number, it's free. You can also chat as a guest right away.",
+    gateText: "Zao remembers your conversation when you're signed in with Google — it's free. You can also chat as a guest right away.",
     gateBtn: 'Sign In',
     sugTomato: 'Tomato advice', sugMaize: 'Maize advice', sugPest: 'Pest control', sugAvocado: 'Avocado tips',
     inputPlaceholder: 'Ask about your crop, e.g. tomato pests…',

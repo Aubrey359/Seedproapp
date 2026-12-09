@@ -105,6 +105,8 @@ export const authRouter = createRouter({
   requestOtp: publicQuery
     .input(z.object({ phone: z.string().min(9), channel: z.enum(["whatsapp", "sms"]).default("whatsapp") }))
     .mutation(async ({ input }) => {
+      // Phone/SMS sign-in is switched off: Google is the only way in.
+      throw new TRPCError({ code: "FORBIDDEN", message: "Phone sign-in is no longer available. Please sign in with Google." });
       const phone = normalizePhone(input.phone);
       const existing: any = await otpCodes.findOne({ phone }).lean();
       if (existing?.createdAt && Date.now() - new Date(existing.createdAt).getTime() < OTP_RESEND_COOLDOWN_MS) {
