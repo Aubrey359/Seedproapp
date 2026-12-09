@@ -2121,3 +2121,13 @@ html[data-theme="dark"] .terms-check a { color:#6FF0AE; }
 .price-for-row { display:flex; align-items:center; gap:8px; flex-wrap:wrap; font-weight:800; font-family:'Nunito',sans-serif; color:var(--text); }
 .price-for-row input { flex:1 1 90px; min-width:80px; }
 .price-for-row #fPack { flex:0 0 76px; min-width:60px; }
+
+/* ── "Use my location" ── */
+#locModal { display:none; position:fixed; inset:0; z-index:2000; }
+#locModal.open { display:block; }
+.label-with-action { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:6px; }
+.label-with-action label { margin:0; }
+.use-loc-btn { display:inline-flex; align-items:center; gap:5px; border:1px solid var(--grey-border); background:transparent; color:var(--green-dark, #0E6B3D); border-radius:100px; padding:5px 11px; font-size:12px; font-weight:800; cursor:pointer; font-family:'Nunito',sans-serif; }
+.use-loc-btn .ic { width:13px; height:13px; }
+.use-loc-btn:hover { border-color: var(--green, #16A863); }
+html[data-theme="dark"] .use-loc-btn { color:#6FF0AE; }

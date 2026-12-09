@@ -14,6 +14,8 @@ import { polygonAcres } from "./lib/geo";
 import { verifyGoogleIdToken } from "./lib/google";
 import { env } from "./lib/env";
 import { hasAcceptedSellerTerms } from "./lib/seller-terms";
+import { reverseGeocode, insideKenya } from "./lib/kenya-location";
+import { checkRateLimit } from "./lib/rate-limit";
 
 const OTP_TTL_MS = 5 * 60 * 1000;
 // Matches the resend countdown shown in the sign-in UI — keep these in sync.
@@ -194,6 +196,32 @@ export const authRouter = createRouter({
       }
       await users.updateOne({ id: ctx.user.id }, { $set: { phone } });
       return { phone };
+    }),
+
+  // "Use my location": the browser sends GPS coordinates (only after the
+  // person allows it); we save just the county and area they fall in.
+  setLocationFromCoords: authedQuery
+    .input(z.object({ lat: z.number().min(-90).max(90), lng: z.number().min(-180).max(180) }))
+    .mutation(async ({ ctx, input }) => {
+      if (!checkRateLimit(`geo:${ctx.user.id}`, 10, 60 * 60 * 1000)) {
+        throw new TRPCError({ code: "TOO_MANY_REQUESTS", message: "Please wait a little before trying again." });
+      }
+      if (!insideKenya(input.lat, input.lng)) {
+        throw new TRPCError({ code: "BAD_REQUEST", message: "Your location seems to be outside Kenya. Please choose your county instead." });
+      }
+      let found: { county: string | null; area: string | null };
+      try {
+        found = await reverseGeocode(input.lat, input.lng);
+      } catch {
+        throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "Couldn't look up your location right now. Please choose your county instead." });
+      }
+      if (!found.county) {
+        throw new TRPCError({ code: "BAD_REQUEST", message: "Couldn't work out your county from your location. Please choose it instead." });
+      }
+      const set: Record<string, string> = { location: found.county };
+      if (found.area) set.ward = found.area;
+      await users.updateOne({ id: ctx.user.id }, { $set: set });
+      return { county: found.county, area: found.area };
     }),
 
   // A farmer's general plot size, separate from planting.updateFarmSize

@@ -1248,8 +1248,10 @@ function handleGoogleCredential(response) {
     if (data.error) throw new Error(trpcErrorMessage(data.error) || 'Google sign-in failed');
     closeAuth();
     checkAuthState().then(function() {
+      // After sign-in: ask for a WhatsApp number if missing, then (once per
+      // account) whether we may use their location to fill in their county.
       if (CURRENT_USER && !CURRENT_USER.phone) openWhatsappPrompt();
-      else showToast('Welcome to Shamba Sokoni!', 'success');
+      else if (!maybeAskLocation()) showToast('Welcome to Shamba Sokoni!', 'success');
     });
   })
   .catch(function(err) { showToast((err.message || 'Google sign-in failed'), 'error'); });
@@ -2049,7 +2051,7 @@ function renderAccountPage() {
   if (phoneEl) phoneEl.textContent = CURRENT_USER.email || CURRENT_USER.phone || '—';
   var waEl = document.getElementById('acctWhatsapp');
   if (waEl && document.activeElement !== waEl) waEl.value = CURRENT_USER.phone || '';
-  if (locEl) locEl.textContent = CURRENT_USER.location || '—';
+  if (locEl) locEl.textContent = CURRENT_USER.location ? CURRENT_USER.location + (CURRENT_USER.ward ? ', ' + CURRENT_USER.ward : '') : '—';
   renderVerificationCard();
   var adminLink = document.getElementById('acctAdminLink');
   if (adminLink) adminLink.style.display = CURRENT_USER.isAdmin ? '' : 'none';
@@ -2927,7 +2929,9 @@ function openWhatsappPrompt() {
 
 function closeWhatsappPrompt() {
   var m = document.getElementById('waNumModal');
+  var wasOpen = m && m.classList.contains('open');
   if (m) m.classList.remove('open');
+  if (wasOpen) setTimeout(maybeAskLocation, 350);
 }
 
 function saveWhatsappNumber(inputId) {
@@ -2967,6 +2971,12 @@ function prefillSellForm() {
   var n = document.getElementById('fName'), p = document.getElementById('fPhone');
   if (n && !n.value && CURRENT_USER.name) n.value = CURRENT_USER.name;
   if (p && !p.value && CURRENT_USER.phone) p.value = CURRENT_USER.phone;
+  var c = document.getElementById('fLocation'), w = document.getElementById('fWard');
+  if (c && !c.value && CURRENT_USER.location) {
+    var has = Array.prototype.some.call(c.options, function(o){ return o.value === CURRENT_USER.location; });
+    if (has) c.value = CURRENT_USER.location;
+  }
+  if (w && !w.value && CURRENT_USER.ward) w.value = CURRENT_USER.ward;
 }
 
 /* ── HOME: live stats + prices (real data only, nothing hard-coded) ── */
@@ -3260,3 +3270,68 @@ function updateSellUnitLabels() {
   if (pu) pu.textContent = unitName(unit, pack);
 }
 document.addEventListener('input', function(e){ if (e.target && e.target.id === 'fPack') updateSellUnitLabels(); });
+
+
+/* ── Location: "Use my location" ──
+   Asked once after sign-in (and available on the Sell form and in My
+   Account). The browser asks the person for permission; the server turns
+   the position into a county and area and saves only those. */
+function locAskedKey() { return 'ss-loc-asked-' + (CURRENT_USER ? CURRENT_USER.id : ''); }
+function maybeAskLocation() {
+  if (!CURRENT_USER || CURRENT_USER.location || !navigator.geolocation) return false;
+  try { if (localStorage.getItem(locAskedKey())) return false; localStorage.setItem(locAskedKey(), '1'); } catch (e) {}
+  var m = document.getElementById('locModal');
+  if (!m) {
+    m = document.createElement('div');
+    m.id = 'locModal';
+    m.innerHTML = [
+      '<div class="auth-overlay" onclick="closeLocationPrompt()"></div>',
+      '<div class="auth-sheet">',
+        '<button class="auth-close" onclick="closeLocationPrompt()" aria-label="Close">✕</button>',
+        '<div class="auth-logo"><svg class="ic" aria-hidden="true" style="width:26px;height:26px;color:#fff"><use href="#i-map-pin"></use></svg></div>',
+        '<h2 class="auth-title">Use your location?</h2>',
+        '<p class="auth-sub">We\'ll fill in your county and area for you, so selling is quicker and buyers nearby can find you. We only save your county and area, never your exact position.</p>',
+        '<button class="auth-submit" id="locAllowBtn" onclick="closeLocationPrompt();useMyLocation()">Use my location</button>',
+        '<div class="auth-forgot" onclick="closeLocationPrompt()">Not now</div>',
+      '</div>'
+    ].join('');
+    document.body.appendChild(m);
+  }
+  requestAnimationFrame(function(){ m.classList.add('open'); });
+  return true;
+}
+function closeLocationPrompt() {
+  var m = document.getElementById('locModal');
+  if (m) m.classList.remove('open');
+}
+function useMyLocation() {
+  if (!CURRENT_USER) { showToast('Sign in first', 'info'); enterApp(); return; }
+  if (!navigator.geolocation) { showToast('Location isn\'t available on this device. Please choose your county.', 'warn'); return; }
+  showToast('Finding your location…', 'loading');
+  navigator.geolocation.getCurrentPosition(function(pos) {
+    fetch('/api/trpc/auth.setLocationFromCoords', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ json: { lat: pos.coords.latitude, lng: pos.coords.longitude } })
+    })
+    .then(function(r){ return r.json(); })
+    .then(function(d){
+      if (d.error) throw new Error(trpcErrorMessage(d.error) || 'Couldn\'t set your location');
+      var res = (d.result && d.result.data && d.result.data.json) || {};
+      CURRENT_USER.location = res.county;
+      if (res.area) CURRENT_USER.ward = res.area;
+      // Overwrite the Sell form's county/ward with the fresh result.
+      var c = document.getElementById('fLocation'), w = document.getElementById('fWard');
+      if (c) c.value = res.county;
+      if (w && res.area) w.value = res.area;
+      if (typeof BUYER_LOCATION !== 'undefined' && !BUYER_LOCATION && typeof setBuyerLocation === 'function') setBuyerLocation(res.county);
+      var locEl = document.getElementById('acctLocation');
+      if (locEl) locEl.textContent = res.county + (res.area ? ', ' + res.area : '');
+      showToast('Location set: ' + res.county + (res.area ? ', ' + res.area : ''), 'success');
+    })
+    .catch(function(err){ showToast(err.message || 'Couldn\'t set your location', 'error'); });
+  }, function(err) {
+    showToast(err && err.code === 1
+      ? 'Location permission was turned off. You can choose your county instead.'
+      : 'Couldn\'t get your location. Please choose your county.', 'warn');
+  }, { enableHighAccuracy: false, timeout: 15000, maximumAge: 10 * 60 * 1000 });
+}
