@@ -1985,6 +1985,8 @@ function renderAccountPage() {
   var waEl = document.getElementById('acctWhatsapp');
   if (waEl && document.activeElement !== waEl) waEl.value = CURRENT_USER.phone || '';
   if (locEl) locEl.textContent = CURRENT_USER.location || '—';
+  var adminLink = document.getElementById('acctAdminLink');
+  if (adminLink) adminLink.style.display = CURRENT_USER.isAdmin ? '' : 'none';
 
   var sizeInput = document.getElementById('acctFarmSize');
   if (sizeInput) sizeInput.value = CURRENT_USER.farmSizeAcres || '';

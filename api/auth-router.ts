@@ -40,7 +40,14 @@ function setSessionCookie(ctx: { req: Request; resHeaders: Headers }, token: str
 }
 
 export const authRouter = createRouter({
-  me: authedQuery.query((opts) => opts.ctx.user),
+  // isAdmin lets the site show an "Admin Panel" link in My Account, only for
+  // role-admin users or emails on ADMIN_EMAILS (set in Render, not the repo).
+  me: authedQuery.query((opts) => {
+    const u: any = opts.ctx.user;
+    const email = typeof u?.email === "string" ? u.email.toLowerCase() : "";
+    const isAdmin = u?.role === "admin" || (!!email && env.adminEmails.includes(email));
+    return { ...u, isAdmin };
+  }),
 
   // Which ways of receiving a login code actually work on this server, so the
   // sign-in screen only offers WhatsApp once a real provider is connected.
