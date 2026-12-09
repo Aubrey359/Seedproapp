@@ -175,8 +175,15 @@ const listingSchema = new Schema(
     farmerId: { type: Number, required: true },
     cropId: { type: Number, required: true },
     cropName: { type: String, required: true },
+    // Type / specification within the crop, e.g. "Green maize" vs "Dry maize".
+    variety: String,
+    // quantity = how many units the farmer has (e.g. 500 cobs); quantityUnit
+    // = what they sell by (kg, cob, bunch, crate...). expectedPrice is the
+    // price for packSize units: "KSh 50 for 3 cobs" = price 50, packSize 3.
+    // Buyers order whole packs.
     quantity: { type: Number, required: true },
     quantityUnit: { type: String, default: "kg" },
+    packSize: { type: Number, default: 1 },
     location: { type: String, required: true },
     harvestDate: Date,
     expectedPrice: { type: Number, required: true },

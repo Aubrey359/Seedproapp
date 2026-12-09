@@ -24,7 +24,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&family=Lato:wght@400;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
-  <link rel="stylesheet" href="/site.css?v=20261209e" />
+  <link rel="stylesheet" href="/site.css?v=20261209f" />
   <style>
     .page { display: none; }
     .page.active { display: block; }
@@ -1079,7 +1079,7 @@
 
       <div class="form-group">
         <label>Crop / Produce *</label>
-        <select id="fCrop" required>
+        <select id="fCrop" required onchange="updateVarietySuggestions()">
           <option value="">Select crop…</option>
           <option>Tomato</option><option>Maize</option><option>Avocado</option>
           <option>Coffee</option><option>Tea</option><option>Onion</option>
@@ -1090,15 +1090,45 @@
         </select>
       </div>
 
+      <div class="form-group">
+        <label>Type / Specification <span style="font-weight:400">(optional)</span></label>
+        <input type="text" id="fVariety" list="fVarietyList" maxlength="40" placeholder="e.g. Green maize, Dry maize" />
+        <datalist id="fVarietyList"></datalist>
+      </div>
+
       <div class="form-row">
         <div class="form-group">
-          <label>Quantity (kg) *</label>
-          <input type="number" id="fQty" placeholder="e.g. 500" min="1" />
+          <label>Sold by *</label>
+          <select id="fUnit" onchange="updateSellUnitLabels()">
+            <option value="kg">Kilogram (kg)</option>
+            <option value="piece">Piece</option>
+            <option value="cob">Cob</option>
+            <option value="bunch">Bunch</option>
+            <option value="head">Head</option>
+            <option value="crate">Crate</option>
+            <option value="90 kg bag">90 kg bag</option>
+            <option value="50 kg bag">50 kg bag</option>
+            <option value="debe">Debe (tin)</option>
+            <option value="tray">Tray</option>
+            <option value="dozen">Dozen</option>
+          </select>
         </div>
         <div class="form-group">
-          <label>Price (KSh/kg) *</label>
-          <input type="number" id="fPrice" placeholder="e.g. 95" min="1" />
+          <label id="fQtyLabel">How many kg do you have? *</label>
+          <input type="number" id="fQty" placeholder="e.g. 500" min="1" />
         </div>
+      </div>
+
+      <div class="form-group">
+        <label>Price *</label>
+        <div class="price-for-row">
+          <span>KSh</span>
+          <input type="number" id="fPrice" placeholder="e.g. 50" min="1" />
+          <span>for</span>
+          <input type="number" id="fPack" value="1" min="1" step="1" />
+          <span id="fPackUnit">kg</span>
+        </div>
+        <div class="farm-field-hint" id="fPriceHint">Selling 3 cobs for KSh 50? Enter 50, then 3.</div>
       </div>
 
       <div class="form-group">
@@ -1418,7 +1448,7 @@
 <div id="root"></div>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
-<script src="/site.js?v=20261209e" onerror="var s=document.createElement('script');s.src='public/site.js';document.head.appendChild(s)"></script>
+<script src="/site.js?v=20261209f" onerror="var s=document.createElement('script');s.src='public/site.js';document.head.appendChild(s)"></script>
 <script>
 // @ts-nocheck — browser glue. Shared helpers (renderHomeGrid, renderShopGrid, setCat,
 // showToast, updateCart, enterApp, toggleCart, checkout, etc.) are defined globally in
@@ -1724,6 +1754,9 @@ function submitListing() {
   var crop  = document.getElementById('fCrop').value;
   var qty   = document.getElementById('fQty').value;
   var price = document.getElementById('fPrice').value;
+  var unit  = (document.getElementById('fUnit')||{}).value || 'kg';
+  var pack  = Math.max(1, Math.round(Number((document.getElementById('fPack')||{}).value) || 1));
+  var variety = ((document.getElementById('fVariety')||{}).value || '').trim();
   var loc   = document.getElementById('fLocation').value;
   var ward  = (document.getElementById('fWard')||{}).value || '';
   var name  = document.getElementById('fName').value.trim();
@@ -1751,7 +1784,9 @@ function submitListing() {
       json: {
         cropName: crop,
         quantity: Number(qty),
-        quantityUnit: 'kg',
+        quantityUnit: unit,
+        packSize: pack,
+        variety: variety || undefined,
         location: loc,
         ward: ward.trim() || undefined,
         expectedPrice: Number(price),
@@ -1788,9 +1823,13 @@ function submitListing() {
 
 function resetForm() {
   document.getElementById('successOverlay').classList.remove('show');
-  ['fCrop','fQty','fPrice','fLocation','fWard','fName','fPhone','fDesc'].forEach(function(id){
+  ['fCrop','fQty','fPrice','fLocation','fWard','fName','fPhone','fDesc','fVariety'].forEach(function(id){
     var el = document.getElementById(id); if (el) el.value = '';
   });
+  var fu = document.getElementById('fUnit'); if (fu) fu.value = 'kg';
+  var fp = document.getElementById('fPack'); if (fp) fp.value = '1';
+  if (typeof updateSellUnitLabels === 'function') updateSellUnitLabels();
+  if (typeof prefillSellForm === 'function') prefillSellForm();
   var btn = document.querySelector('.submit-btn');
   btn.textContent = 'Publish Listing — It\'s Free!';
   btn.disabled = false;

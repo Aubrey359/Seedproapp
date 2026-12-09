@@ -322,7 +322,7 @@
             ' <span class="muted" style="font-size:12px">'+esc(l.farmerPhone||'no phone')+(l.farmerEmail?' · '+esc(l.farmerEmail):'')+(l.farmerSince?' · joined '+when(l.farmerSince):'')+'</span>';
           return '<div style="display:flex;gap:14px;padding:14px 18px;border-top:1px solid var(--line)">'+img+
             '<div style="flex:1;min-width:0">'+
-              '<div><b>'+esc(l.cropName)+'</b> · '+l.quantity+' '+esc(l.quantityUnit||'kg')+' · '+ksh(l.expectedPrice)+' per '+esc(l.quantityUnit||'kg')+' · '+esc(l.location)+' <span class="muted" style="font-size:12px">#'+l.id+', '+when(l.createdAt)+'</span></div>'+
+              '<div><b>'+esc(l.cropName)+(l.variety?' ('+esc(l.variety)+')':'')+'</b> · '+l.quantity+' '+esc(l.quantityUnit||'kg')+' · '+ksh(l.expectedPrice)+' for '+((l.packSize||1)>1?l.packSize+' ':'')+esc(l.quantityUnit||'kg')+' · '+esc(l.location)+' <span class="muted" style="font-size:12px">#'+l.id+', '+when(l.createdAt)+'</span></div>'+
               '<div style="margin-top:4px">'+who+'</div>'+
               (l.description ? '<div class="muted" style="margin-top:4px;font-size:12.5px">'+esc(l.description)+'</div>' : '')+
               '<div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap">'+
@@ -335,7 +335,7 @@
         var queue = panel('Waiting for review ('+pending.length+') <span class="muted" style="font-weight:600;font-size:12px">— from sellers you haven\'t verified yet; hidden from buyers until approved</span>',
           pending.length ? cards : '<div class="muted" style="padding:14px 18px">Nothing waiting. New listings from unverified sellers will appear here.</div>', false);
         var rows = others.map(function(l){
-          return '<tr><td>#'+l.id+'</td><td><b>'+esc(l.cropName)+'</b></td><td>'+esc(l.farmerName||('farmer #'+l.farmerId))+(l.farmerVerified?' <span class="tag t-green">verified</span>':'')+'</td><td>'+l.quantity+' '+esc(l.quantityUnit||'kg')+'</td><td>'+ksh(l.expectedPrice)+'</td><td>'+esc(l.location)+'</td><td>'+
+          return '<tr><td>#'+l.id+'</td><td><b>'+esc(l.cropName)+'</b>'+(l.variety?'<br><span class="muted" style="font-size:11px">'+esc(l.variety)+'</span>':'')+'</td><td>'+esc(l.farmerName||('farmer #'+l.farmerId))+(l.farmerVerified?' <span class="tag t-green">verified</span>':'')+'</td><td>'+l.quantity+' '+esc(l.quantityUnit||'kg')+'</td><td>'+ksh(l.expectedPrice)+((l.packSize||1)>1?' / '+l.packSize+' '+esc(l.quantityUnit):'')+'</td><td>'+esc(l.location)+'</td><td>'+
             '<select onchange="setListingStatus('+l.id+',this.value)">'+
               ['active','pending','rejected','reserved','sold','expired'].map(function(s){return '<option'+(s===l.status?' selected':'')+'>'+s+'</option>';}).join('')+
             '</select></td></tr>';

@@ -75,14 +75,15 @@ function mapListing(l) {
   var realPhoto = (l.images && l.images.length) ? l.images[0] : null;
   return {
     id: l.id,
-    name: l.cropName,
+    name: listingDisplayName(l.cropName, l.variety),
+    crop: l.cropName,
     emoji: meta.emoji,
     img: realPhoto || meta.img,
     hasPhoto: !!realPhoto,
     cat: meta.cat,
     price: l.expectedPrice,
     old: null,
-    unit: l.quantityUnit || 'kg',
+    unit: priceUnitLabel(l.quantityUnit, l.packSize),
     farmer: l.farmerName || 'Farmer',
     farmerId: l.farmerId,
     farmerPhone: l.farmerPhone || '',
@@ -1766,7 +1767,7 @@ function orderCardHTML(o) {
   return '<div class="order-card">' +
     '<div class="order-card-top">' +
       '<div class="order-crop"><span class="order-crop-emoji">' + meta.emoji + '</span>' +
-        '<div><div class="order-crop-name">' + escChat(o.cropName) + ' · ' + o.quantity + escChat(o.quantityUnit) + '</div>' +
+        '<div><div class="order-crop-name">' + escChat(listingDisplayName(o.cropName, o.variety)) + ' · ' + (o.packSize > 1 ? o.quantity + ' × ' + escChat(priceUnitLabel(o.quantityUnit, o.packSize)) : o.quantity + ' ' + escChat(unitName(o.quantityUnit, o.quantity))) + '</div>' +
         '<div class="order-crop-sub">' + counterpartyLabel + ': ' + escChat(o.counterpartyName) + ' · ' + dateStr + '</div></div>' +
       '</div>' +
       roleTag +
@@ -3200,3 +3201,62 @@ function submitVerification() {
     btn.disabled = false; btn.textContent = 'Send for verification';
   });
 }
+
+
+/* ── Units and types for listings ──
+   Farmers sell by kg, but also by count: cobs, bunches, crates, bags...
+   often several at a price ("3 cobs for KSh 50"). A listing stores the
+   unit, the pack size and the price for one pack. */
+var UNIT_PLURALS = { kg:'kg', piece:'pieces', cob:'cobs', bunch:'bunches', head:'heads', crate:'crates',
+  '90 kg bag':'90 kg bags', '50 kg bag':'50 kg bags', debe:'debes', tray:'trays', dozen:'dozens' };
+function unitName(unit, n) {
+  unit = unit || 'kg';
+  if (n === 1) return unit;
+  return UNIT_PLURALS[unit] || (unit.slice(-1) === 's' ? unit : unit + 's');
+}
+// What the price is for: "kg", "crate", "3 cobs".
+function priceUnitLabel(unit, packSize) {
+  packSize = packSize || 1;
+  return packSize > 1 ? packSize + ' ' + unitName(unit, packSize) : (unit || 'kg');
+}
+// "Maize (Green maize)" -> "Green maize"; "Beans" + "Dry" -> "Beans (Dry)".
+function listingDisplayName(cropName, variety) {
+  if (!variety) return cropName;
+  var c = String(cropName || '').toLowerCase().replace(/(es|s)$/, '');
+  return variety.toLowerCase().indexOf(c) >= 0 ? variety : cropName + ' (' + variety + ')';
+}
+var VARIETY_SUGGESTIONS = {
+  'Maize': ['Green maize', 'Dry maize', 'Maize flour'],
+  'Beans': ['Dry beans', 'Fresh beans', 'Rosecoco', 'Nyayo', 'Mwitemania'],
+  'Banana': ['Ripe bananas', 'Green bananas (matoke)', 'Cooking bananas'],
+  'Potato': ['Shangi', 'Dutch Robjin', 'Markies', 'Kenya Mpya'],
+  'Tomato': ['Anna F1', 'Kilele F1', 'Rio Grande', 'Cherry tomatoes'],
+  'Avocado': ['Hass', 'Fuerte', 'Local (kienyeji)'],
+  'Onion': ['Red onion', 'White onion', 'Spring onion'],
+  'Mango': ['Apple mango', 'Ngowe', 'Kent', 'Tommy Atkins'],
+  'Cabbage': ['Gloria F1', 'Copenhagen', 'Red cabbage'],
+  'Sukuma Wiki': ['Collard greens', 'Kale'],
+  'Sweet Potato': ['Orange-fleshed', 'White-fleshed'],
+  'Coffee': ['Cherry', 'Parchment', 'Mbuni'],
+  'Tea': ['Green leaf'],
+  'Pineapple': ['Smooth Cayenne', 'MD2'],
+  'French Beans': ['Fine', 'Extra fine']
+};
+function updateVarietySuggestions() {
+  var crop = (document.getElementById('fCrop') || {}).value || '';
+  var list = document.getElementById('fVarietyList');
+  if (!list) return;
+  list.innerHTML = (VARIETY_SUGGESTIONS[crop] || []).map(function(v){ return '<option value="' + escChat(v) + '">'; }).join('');
+  var input = document.getElementById('fVariety');
+  if (input) input.placeholder = (VARIETY_SUGGESTIONS[crop] || ['e.g. Green maize, Dry maize']).slice(0, 2).join(', ');
+}
+function updateSellUnitLabels() {
+  var unit = (document.getElementById('fUnit') || {}).value || 'kg';
+  var packEl = document.getElementById('fPack');
+  var pack = Math.max(1, Math.round(Number(packEl && packEl.value) || 1));
+  var q = document.getElementById('fQtyLabel');
+  if (q) q.textContent = 'How many ' + unitName(unit, 2) + ' do you have? *';
+  var pu = document.getElementById('fPackUnit');
+  if (pu) pu.textContent = unitName(unit, pack);
+}
+document.addEventListener('input', function(e){ if (e.target && e.target.id === 'fPack') updateSellUnitLabels(); });

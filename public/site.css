@@ -2116,3 +2116,8 @@ html[data-theme="dark"] .verify-no { background:rgba(231,76,60,.14); color:#f5c6
 .terms-check input { width:18px; height:18px; margin:1px 0 0; flex-shrink:0; accent-color: var(--green, #16A863); }
 .terms-check a { color: var(--green-dark, #0E6B3D); font-weight:700; }
 html[data-theme="dark"] .terms-check a { color:#6FF0AE; }
+
+/* ── Sell form: "KSh [50] for [3] cobs" ── */
+.price-for-row { display:flex; align-items:center; gap:8px; flex-wrap:wrap; font-weight:800; font-family:'Nunito',sans-serif; color:var(--text); }
+.price-for-row input { flex:1 1 90px; min-width:80px; }
+.price-for-row #fPack { flex:0 0 76px; min-width:60px; }
