@@ -17,6 +17,7 @@ import { alertBuyersOfListing } from "./notify";
 import { initialListingStatus } from "../lib/listing-review";
 import { hasAcceptedSellerTerms, recordSellerTermsAcceptance } from "../lib/seller-terms";
 import { generateAdvisoryResponse } from "../advisory-router";
+import { displayName, parsePrice, priceForText, qtyText, unitIn, unitName, varietiesFor } from "../lib/selling-units";
 
 function titleCase(s: string): string {
   return s.trim().replace(/\w\S*/g, (w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase());
@@ -25,15 +26,25 @@ function numIn(s: string): number {
   const m = s.replace(/[, ]/g, "").match(/\d+/);
   return m ? parseInt(m[0], 10) : 0;
 }
-function unitIn(s: string): string {
-  if (/crate/i.test(s)) return "crate";
-  if (/bag/i.test(s)) return "bag";
-  if (/bunch/i.test(s)) return "bunch";
-  return "kg";
-}
 function plural(n: number, unit: string): string {
-  return n + " " + unit + (n > 1 && unit !== "kg" ? "s" : "");
+  return qtyText(n, unit);
 }
+// "KES 50 per kg" or "KES 50 for 3 cobs".
+function priceText(price: number, unit: string, packSize = 1): string {
+  return `KES ${price.toLocaleString()} ${packSize > 1 ? "for" : "per"} ${priceForText(unit, packSize)}`;
+}
+// After the crop: ask what type/specification it is (Green maize, Hass...).
+function askTypeText(cropName: string): string {
+  const opts = varietiesFor(cropName);
+  return (
+    `Great — selling *${cropName}*. What type is it?\n` +
+    (opts.length
+      ? opts.map((o, i) => `${i + 1}. ${o}`).join("\n") + `\n\nReply a number, type your own, or *SKIP*.`
+      : `Type the variety or grade (e.g. Grade 1, Organic), or reply *SKIP*.`)
+  );
+}
+const QTY_PROMPT =
+  `How much do you have? Say the number and how you sell it, e.g. *200 kg*, *600 cobs*, *50 crates*, *30 bunches*, *20 gunia* or *100 pieces*.`;
 
 async function logMsg(userId: number, direction: "incoming" | "outgoing", content: string) {
   // Convention matches the admin tab: "outgoing" = farmer's message, "incoming" = bot reply.
@@ -103,7 +114,7 @@ async function myListingsReply(user: any): Promise<string> {
   return (
     "🌾 Your listings:\n" +
     rows
-      .map((l: any) => `• #${l.id} ${l.cropName} — ${plural(l.quantity, l.quantityUnit || "kg")} @ KES ${l.expectedPrice} (${l.status})`)
+      .map((l: any) => `• #${l.id} ${displayName(l.cropName, l.variety)} — ${plural(l.quantity, l.quantityUnit || "kg")}, ${priceText(l.expectedPrice, l.quantityUnit || "kg", l.packSize || 1)} (${l.status})`)
       .join("\n")
   );
 }
@@ -152,12 +163,20 @@ async function route(user: any, session: any, msg: string): Promise<string> {
   // ── Sell flow ──
   if (step === "ask_crop") {
     draft.cropName = titleCase(msg);
+    await setSession(session.phone, "ask_type", draft);
+    return askTypeText(draft.cropName);
+  }
+  if (step === "ask_type") {
+    const opts = varietiesFor(draft.cropName);
+    const pick = /^\d+$/.test(lower) ? opts[parseInt(lower, 10) - 1] : undefined;
+    if (/^\d+$/.test(lower) && !pick) return `Please reply a number from 1 to ${opts.length}, type your own, or *SKIP*.`;
+    draft.variety = ["skip", "no", "none", "hapana", "-"].includes(lower) ? null : (pick || msg.trim().slice(0, 40));
     await setSession(session.phone, "ask_qty", draft);
-    return `Great — selling *${draft.cropName}*. How much? (e.g. 50 crates, or 200 kg)`;
+    return (draft.variety ? `*${displayName(draft.cropName, draft.variety)}* 👍 ` : "") + QTY_PROMPT;
   }
   if (step === "ask_qty") {
     const n = numIn(msg);
-    if (!n) return "Please send a number, e.g. *50 crates* or *200 kg*.";
+    if (!n) return "Please send a number, e.g. *200 kg*, *600 cobs* or *50 crates*.";
     draft.quantity = n;
     draft.quantityUnit = unitIn(msg);
     await setSession(session.phone, "ask_location", draft);
@@ -166,18 +185,25 @@ async function route(user: any, session: any, msg: string): Promise<string> {
   if (step === "ask_location") {
     draft.location = titleCase(msg);
     await setSession(session.phone, "ask_price", draft);
-    return `Location: ${draft.location}. Price per ${draft.quantityUnit} in KES? (e.g. 1800)`;
+    const u = draft.quantityUnit;
+    return (
+      `Location: ${draft.location}. What's your price in KES?\n` +
+      `• Send *80* for KES 80 per ${u}\n` +
+      (u === "kg" ? "" : `• Or *3 for 50* if you sell 3 ${unitName(u, 3)} for KES 50`)
+    ).trim();
   }
   if (step === "ask_price") {
-    const p = numIn(msg);
-    if (!p) return "Please send a price in KES, e.g. *1800*.";
+    const parsed = parsePrice(msg);
+    if (!parsed || parsed.packSize > 1000) return "Please send a price in KES, e.g. *1800*, or *3 for 50*.";
+    const p = parsed.price;
     draft.expectedPrice = p;
+    draft.packSize = parsed.packSize;
     await setSession(session.phone, "confirm", draft);
     return (
       `Please confirm your listing:\n\n` +
-      `📦 ${plural(draft.quantity, draft.quantityUnit)} of *${draft.cropName}*\n` +
+      `📦 ${plural(draft.quantity, draft.quantityUnit)} of *${displayName(draft.cropName, draft.variety)}*\n` +
       `📍 ${draft.location}\n` +
-      `💰 KES ${p.toLocaleString()} per ${draft.quantityUnit}\n\n` +
+      `💰 ${priceText(p, draft.quantityUnit, draft.packSize)}\n\n` +
       (hasAcceptedSellerTerms(user)
         ? `Reply *YES* to publish, or *CANCEL* to discard.`
         : `By replying *YES* you agree to our Seller Terms: you are responsible for your produce and your orders, and Shamba Sokoni is not liable for them. Read them at shambasokoni.com/terms.html#sellers\n\n` +
@@ -198,6 +224,8 @@ async function route(user: any, session: any, msg: string): Promise<string> {
         quantityUnit: draft.quantityUnit,
         location: draft.location,
         expectedPrice: draft.expectedPrice,
+        variety: draft.variety || undefined,
+        packSize: draft.packSize || 1,
         status: initialListingStatus(user),
       };
       await listings.create(newListing);
@@ -209,14 +237,14 @@ async function route(user: any, session: any, msg: string): Promise<string> {
       // Fire-and-forget: don't make the farmer wait on however many buyers get notified.
       if (newListing.status === "pending") {
         return (
-          `Thanks! Your *${draft.cropName}* listing (ref #${id}) has been received. ` +
+          `Thanks! Your *${displayName(draft.cropName, draft.variety)}* listing (ref #${id}) has been received. ` +
           `Our team checks new sellers before their produce goes live — we'll publish it once you're verified.\n\n` +
           `Reply *MY LISTINGS* to view, or *SELL* to add another.`
         );
       }
       alertBuyersOfListing(newListing).catch(() => {});
       return (
-        `✅ Listed! Your *${draft.cropName}* is now live on Shamba Sokoni (ref #${id}). ` +
+        `✅ Listed! Your *${displayName(draft.cropName, draft.variety)}* is now live on Shamba Sokoni (ref #${id}). ` +
         `Buyers across Kenya can see it.\n\nReply *MY LISTINGS* to view, or *SELL* to add another.`
       );
     }
@@ -228,8 +256,8 @@ async function route(user: any, session: any, msg: string): Promise<string> {
     const rest = msg.replace(/^sell/i, "").trim();
     if (rest) {
       const d = { cropName: titleCase(rest) };
-      await setSession(session.phone, "ask_qty", d);
-      return `Great — selling *${d.cropName}*. How much? (e.g. 50 crates, or 200 kg)`;
+      await setSession(session.phone, "ask_type", d);
+      return askTypeText(d.cropName);
     }
     await setSession(session.phone, "ask_crop", {});
     return "What are you selling? (e.g. Tomatoes, Maize, Avocado)";
