@@ -3,14 +3,18 @@ import { createRouter, publicQuery } from "./middleware";
 import { paypalPayments, nextSeq } from "@db/schema";
 import { createOrder } from "./lib/paypal";
 import { env } from "./lib/env";
+import { amountDueForOrders, limitPayments } from "./lib/payment-guard";
 
 export const paypalRouter = createRouter({
   // ── Create order, get the buyer's approval redirect URL ────────
   createOrder: publicQuery
-    .input(z.object({ amountKes: z.number().positive(), orderIds: z.array(z.number()).optional() }))
-    .mutation(async ({ input }) => {
+    // amountKes from the browser is ignored: the total comes from the orders.
+    .input(z.object({ amountKes: z.number().positive().optional(), orderIds: z.array(z.number()).min(1, "Nothing to pay for") }))
+    .mutation(async ({ ctx, input }) => {
+      limitPayments(ctx.req);
+      const amountKes = await amountDueForOrders(input.orderIds);
       const paymentId = await nextSeq("paypal_payments");
-      const amountUsd = Math.round((input.amountKes / env.paypal.kesToUsdRate) * 100) / 100;
+      const amountUsd = Math.round((amountKes / env.paypal.kesToUsdRate) * 100) / 100;
 
       const result = await createOrder({
         amountUsd,
@@ -23,7 +27,7 @@ export const paypalRouter = createRouter({
         id: paymentId,
         orderIds: input.orderIds ?? [],
         paypalOrderId: result.orderId,
-        amountKes: input.amountKes,
+        amountKes,
         amountUsd,
         status: "pending",
       });

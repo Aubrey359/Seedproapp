@@ -83,11 +83,11 @@ function mapListing(l) {
     price: l.expectedPrice,
     old: null,
     unit: l.quantityUnit || 'kg',
-    farmer: l.farmerName || 'Verified Farmer',
+    farmer: l.farmerName || 'Farmer',
     farmerId: l.farmerId,
     farmerPhone: l.farmerPhone || '',
     county: l.location,
-    rating: l.farmerRating || 4.5,
+    rating: l.farmerRating || 0, // 0 = no reviews yet (shown as "New seller")
     ok: !!l.farmerVerified,
     premium: !!l.farmerPremium,
     disc: null,
@@ -628,16 +628,19 @@ function cardHTML(p) {
       (p.img ? '<img class="prod-photo" src="' + escChat(p.img) + '" alt="' + escChat(p.name) + '" loading="lazy" onerror="this.remove()">' : '') +
       (p.disc ? '<div class="prod-discount">' + p.disc + '</div>' : '') +
       (p.ok   ? '<div class="prod-check">' + VERIFIED_BADGE_SVG + '</div>' : '') +
-      (p.hasPhoto ? '<div class="prod-photo-badge" title="Real photo from farmer"><svg class=ic aria-hidden=true><use href=#i-camera></use></svg> Verified</div>' : '') +
+      (p.hasPhoto ? '<div class="prod-photo-badge" title="Photo taken by the farmer"><svg class=ic aria-hidden=true><use href=#i-camera></use></svg> Real photo</div>' : '') +
       (p.fresh ? '<div class="prod-fresh-badge">' + (p.fresh === 'Today' ? '<svg class=ic aria-hidden=true><use href=#i-sprout></use></svg>' : '<svg class=ic aria-hidden=true><use href=#i-wheat></use></svg>') + ' ' + p.fresh + '</div>' : '') +
       '<button class="prod-fav' + (p.fav ? ' favorited' : '') + '" data-listing-id="' + p.id + '" onclick="event.stopPropagation();toggleFavoriteBtn(this)">' + (p.fav ? '♥' : '♡') + '</button>' +
     '</div>' +
     '<div class="prod-body">' +
       '<div class="prod-name">' + escChat(p.name) + (p.premium ? ' <span class="prod-premium-badge" title="Premium seller"><svg class=ic aria-hidden=true><use href=#i-star></use></svg></span>' : '') + '</div>' +
       (p.farmerId ? '<div class="prod-farmer" onclick="event.stopPropagation();showFarmerShop(' + p.farmerId + ')"><svg class=ic aria-hidden=true><use href=#i-user-round></use></svg> ' + escChat(p.farmer) + '</div>' : '') +
+      (p.ok
+        ? '<div class="seller-tag seller-ok" title="Checked by the Shamba Sokoni team"><svg class=ic aria-hidden=true><use href=#i-badge-check></use></svg> Verified seller</div>'
+        : '<div class="seller-tag seller-new" title="Not yet checked by the Shamba Sokoni team — pay through the site, not directly">Not yet verified</div>') +
       '<div class="prod-meta"><svg class=ic aria-hidden=true><use href=#i-map-pin></use></svg> ' + escChat(p.county) +
         (BUYER_LOCATION && (p.county||'').toLowerCase() === BUYER_LOCATION.toLowerCase() ? ' <span class="near-me-tag">Near you</span>' : '') +
-        ' · <span class="prod-rating">★ ' + p.rating + '</span></div>' +
+        ' · ' + (p.rating ? '<span class="prod-rating">★ ' + Number(p.rating).toFixed(1) + '</span>' : '<span class="prod-rating prod-rating-new">New seller</span>') + '</div>' +
       '<div class="prod-price-row">' +
         '<div class="prod-price">KSh ' + p.price + '</div>' +
         '<div class="prod-unit">/' + p.unit + '</div>' +
@@ -648,6 +651,7 @@ function cardHTML(p) {
           (inCart ? '✓ Added' : '+ Cart') +
         '</button>' +
         '<button class="prod-wa" title="Chat with the farmer on WhatsApp" aria-label="Chat with the farmer on WhatsApp" data-crop-name="' + escChat(p.name) + '" data-farmer-phone="' + escChat(p.farmerPhone || '') + '" data-farmer-name="' + escChat(p.farmer) + '" onclick="event.stopPropagation();openWA(this.dataset.cropName,this.dataset.farmerPhone,this.dataset.farmerName)"><svg class=ic aria-hidden=true><use href=#i-message-circle></use></svg></button>' +
+        '<button class="prod-report" title="Report this listing" aria-label="Report this listing" onclick="event.stopPropagation();openReportListing(' + p.id + ')"><svg class=ic aria-hidden=true><use href=#i-flag></use></svg></button>' +
       '</div>' +
     '</div>' +
   '</div>';
@@ -2887,6 +2891,12 @@ function saveWhatsappNumber(inputId) {
 
 // Signed-in farmers shouldn't retype their name and number on the Sell form.
 function prefillSellForm() {
+  var note = document.getElementById('sellSignInNote');
+  // Signed-in verified sellers don't need the reminder.
+  if (note) note.style.display = (CURRENT_USER && CURRENT_USER.verified) ? 'none' : '';
+  if (note && CURRENT_USER && !CURRENT_USER.verified) {
+    note.querySelector('div').innerHTML = '<b>New seller check.</b> To keep buyers safe, our team reviews listings from sellers we haven\'t verified yet. They go live once approved.';
+  }
   if (!CURRENT_USER) return;
   var n = document.getElementById('fName'), p = document.getElementById('fPhone');
   if (n && !n.value && CURRENT_USER.name) n.value = CURRENT_USER.name;
@@ -2956,3 +2966,67 @@ document.querySelectorAll('.buyer-location-sel').forEach(function(sel){ sel.valu
 updateNearMeBanner();
 loadProducts();
 loadNearbyFarmers();
+
+
+/* ── Report a listing (goes to the admin Disputes list) ── */
+var REPORT_LISTING_ID = null;
+function openReportListing(listingId) {
+  if (!CURRENT_USER) {
+    showToast('Sign in to report a listing', 'info');
+    enterApp();
+    return;
+  }
+  REPORT_LISTING_ID = listingId;
+  var p = (typeof PRODUCTS !== 'undefined' ? PRODUCTS : []).find(function(x){ return x.id === listingId; });
+  var m = document.getElementById('reportModal');
+  if (!m) {
+    m = document.createElement('div');
+    m.id = 'reportModal';
+    m.innerHTML =
+      '<div class="auth-overlay" onclick="closeReportListing()"></div>' +
+      '<div class="auth-sheet">' +
+        '<button class="auth-close" onclick="closeReportListing()" aria-label="Close">✕</button>' +
+        '<div class="auth-logo"><svg class=ic aria-hidden=true style="width:26px;height:26px;color:#fff"><use href=#i-flag></use></svg></div>' +
+        '<h2 class="auth-title">Report this listing</h2>' +
+        '<p class="auth-sub" id="reportListingName"></p>' +
+        '<div class="auth-field"><label>What\'s wrong?</label><select id="reportReason">' +
+          '<option value="scam">Looks like a scam</option>' +
+          '<option value="wrong_info">Wrong price, quantity or location</option>' +
+          '<option value="bad_quality">Poor quality or not as described</option>' +
+          '<option value="no_response">Seller doesn\'t respond</option>' +
+          '<option value="other">Something else</option>' +
+        '</select></div>' +
+        '<div class="auth-field"><label>Details <span style="font-weight:400">(optional)</span></label><textarea id="reportDetails" rows="3" maxlength="500" placeholder="Tell us what happened"></textarea></div>' +
+        '<button class="auth-submit" id="reportSubmitBtn" onclick="submitReportListing()">Send report</button>' +
+        '<p class="auth-note">Our team reviews every report. Never pay a seller directly outside Shamba Sokoni.</p>' +
+      '</div>';
+    document.body.appendChild(m);
+  }
+  document.getElementById('reportListingName').textContent = p ? (p.name + ' from ' + p.farmer + ', ' + p.county) : '';
+  document.getElementById('reportDetails').value = '';
+  requestAnimationFrame(function(){ m.classList.add('open'); });
+}
+function closeReportListing() {
+  var m = document.getElementById('reportModal');
+  if (m) m.classList.remove('open');
+}
+function submitReportListing() {
+  var btn = document.getElementById('reportSubmitBtn');
+  btn.disabled = true; btn.textContent = 'Sending…';
+  fetch('/api/trpc/market.reportListing', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ json: {
+      listingId: REPORT_LISTING_ID,
+      reason: document.getElementById('reportReason').value,
+      details: document.getElementById('reportDetails').value.trim() || undefined
+    } })
+  })
+  .then(function(r){ return r.json(); })
+  .then(function(d){
+    if (d.error) throw new Error(trpcErrorMessage(d.error) || 'Could not send report');
+    closeReportListing();
+    showToast('Thanks — our team will look into it', 'success');
+  })
+  .catch(function(err){ showToast(err.message || 'Could not send report', 'error'); })
+  .then(function(){ btn.disabled = false; btn.textContent = 'Send report'; });
+}

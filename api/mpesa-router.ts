@@ -2,6 +2,7 @@ import { z } from "zod";
 import { createRouter, publicQuery } from "./middleware";
 import { mpesaPayments, nextSeq } from "@db/schema";
 import { stkPush, stkQuery, normalizePhone } from "./lib/mpesa";
+import { amountDueForOrders, limitPayments } from "./lib/payment-guard";
 
 export const mpesaRouter = createRouter({
   // ── Initiate STK Push ────────────────────────────────────────
@@ -9,16 +10,19 @@ export const mpesaRouter = createRouter({
     .input(
       z.object({
         phone: z.string().min(9, "Invalid phone number"),
-        amount: z.number().positive("Amount must be positive"),
-        orderIds: z.array(z.number()).optional(),
+        // Ignored: the amount is worked out from the orders on the server.
+        amount: z.number().positive("Amount must be positive").optional(),
+        orderIds: z.array(z.number()).min(1, "Nothing to pay for"),
         accountRef: z.string().default("ShambaSokoni"),
         description: z.string().default("Farm Produce Payment"),
       }),
     )
-    .mutation(async ({ input }) => {
+    .mutation(async ({ ctx, input }) => {
+      limitPayments(ctx.req, `mpesa:${normalizePhone(input.phone)}`);
+      const amount = await amountDueForOrders(input.orderIds);
       const result = await stkPush({
         phone: input.phone,
-        amount: input.amount,
+        amount,
         accountRef: input.accountRef,
         description: input.description,
       });
@@ -31,7 +35,7 @@ export const mpesaRouter = createRouter({
         checkoutRequestId: result.checkoutRequestId,
         merchantRequestId: result.merchantRequestId,
         phone: normalizePhone(input.phone),
-        amount: input.amount,
+        amount,
         accountRef: input.accountRef,
         status: "pending",
       });

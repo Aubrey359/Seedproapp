@@ -21,6 +21,29 @@ connectDb();
 const app = new Hono<{ Bindings: HttpBindings }>();
 
 app.use(bodyLimit({ maxSize: 50 * 1024 * 1024 }));
+
+// Browser security headers on every response. No full Content-Security-
+// Policy yet (the pages use inline scripts and several outside services),
+// but these block the common attacks: other sites framing ours to trick
+// clicks, MIME sniffing, leaking full URLs to other sites, and plain-HTTP
+// downgrades. The opener policy keeps Google sign-in's popup working.
+app.use(async (c, next) => {
+  await next();
+  let h: Headers;
+  try {
+    h = c.res.headers;
+    h.set("X-Content-Type-Options", "nosniff");
+  } catch {
+    return; // some proxied responses have read-only headers; skip those
+  }
+  h.set("X-Frame-Options", "SAMEORIGIN");
+  h.set("Content-Security-Policy", "frame-ancestors 'self'; object-src 'none'; base-uri 'self'");
+  h.set("X-Content-Type-Options", "nosniff");
+  h.set("Referrer-Policy", "strict-origin-when-cross-origin");
+  h.set("Cross-Origin-Opener-Policy", "same-origin-allow-popups");
+  h.set("Permissions-Policy", "camera=(self), geolocation=(self), microphone=(), payment=(self)");
+  if (env.isProduction) h.set("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
+});
 app.get(Paths.oauthCallback, createOAuthCallbackHandler());
 
 // ── M-Pesa Daraja callback webhook ───────────────────────────

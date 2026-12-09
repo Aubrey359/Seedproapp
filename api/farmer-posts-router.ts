@@ -91,7 +91,8 @@ export const farmerPostsRouter = createRouter({
           }
           await listings.updateOne(
             { id: input.listingId },
-            { $set: { quantity: input.newQuantity, status: "active" } },
+            // A listing still waiting for review (or rejected) stays that way.
+            { $set: { quantity: input.newQuantity, status: listing.status === "pending" || listing.status === "rejected" ? listing.status : "active" } },
           );
         }
       }

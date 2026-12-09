@@ -14,6 +14,7 @@ import {
 } from "@db/schema";
 import { findOrCreateFarmerByPhone } from "../lib/identity";
 import { alertBuyersOfListing } from "./notify";
+import { initialListingStatus } from "../lib/listing-review";
 import { generateAdvisoryResponse } from "../advisory-router";
 
 function titleCase(s: string): string {
@@ -192,7 +193,7 @@ async function route(user: any, session: any, msg: string): Promise<string> {
         quantityUnit: draft.quantityUnit,
         location: draft.location,
         expectedPrice: draft.expectedPrice,
-        status: "active",
+        status: initialListingStatus(user),
       };
       await listings.create(newListing);
       await setSession(session.phone, "idle", {});
@@ -201,6 +202,13 @@ async function route(user: any, session: any, msg: string): Promise<string> {
       // automatically over time, same as the website's Sell form does.
       await users.updateOne({ id: user.id }, { $set: { location: draft.location } });
       // Fire-and-forget: don't make the farmer wait on however many buyers get notified.
+      if (newListing.status === "pending") {
+        return (
+          `Thanks! Your *${draft.cropName}* listing (ref #${id}) has been received. ` +
+          `Our team checks new sellers before their produce goes live — we'll publish it once you're verified.\n\n` +
+          `Reply *MY LISTINGS* to view, or *SELL* to add another.`
+        );
+      }
       alertBuyersOfListing(newListing).catch(() => {});
       return (
         `✅ Listed! Your *${draft.cropName}* is now live on Shamba Sokoni (ref #${id}). ` +

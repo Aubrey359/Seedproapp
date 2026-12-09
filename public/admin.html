@@ -184,7 +184,7 @@
     function statusTag(s){
       var m={ active:'t-green', completed:'t-green', confirmed:'t-green', delivered:'t-green',
               pending:'t-amber', reserved:'t-amber', in_transit:'t-blue',
-              failed:'t-red', cancelled:'t-red', expired:'t-grey', sold:'t-grey' };
+              failed:'t-red', cancelled:'t-red', rejected:'t-red', expired:'t-grey', sold:'t-grey' };
       return '<span class="tag '+(m[s]||'t-grey')+'">'+esc(s)+'</span>';
     }
 
@@ -277,6 +277,7 @@
         var cards = [
           ['Farmers', s.farmers, s.verified+' verified'],
           ['Buyers', s.buyers, ''],
+          ['Listings to review', s.pendingListings||0, s.pendingListings ? 'open Listings to approve' : 'none waiting'],
           ['Active listings', s.activeListings, s.totalListings+' total'],
           ['Pending orders', s.pendingOrders, s.totalOrders+' total'],
           ['Revenue (paid)', ksh(s.revenue), s.completedPayments+' payments'],
@@ -303,13 +304,36 @@
       return api('/listings').then(function(d){
         setDbPill(d.dbConnected);
         if (!d.dbConnected) return setView(dbBanner());
-        var rows = (d.listings||[]).map(function(l){
-          return '<tr><td>#'+l.id+'</td><td><b>'+esc(l.cropName)+'</b></td><td>'+esc(l.farmerName||('farmer #'+l.farmerId))+'</td><td>'+l.quantity+' '+esc(l.quantityUnit||'kg')+'</td><td>'+ksh(l.expectedPrice)+'</td><td>'+esc(l.location)+'</td><td>'+
+        var all = d.listings||[];
+        var pending = all.filter(function(l){ return l.status === 'pending'; });
+        var others = all.filter(function(l){ return l.status !== 'pending'; });
+        // Review queue: everything a seller the team hasn't verified yet has posted.
+        var cards = pending.map(function(l){
+          var img = (l.images && l.images[0]) ? '<img src="'+esc(l.images[0])+'" alt="" style="width:84px;height:84px;object-fit:cover;border-radius:10px;flex-shrink:0">'
+            : '<div style="width:84px;height:84px;border-radius:10px;background:#f1efe8;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:11px" class="muted">No photo</div>';
+          var who = esc(l.farmerName||('farmer #'+l.farmerId))+
+            ' <span class="muted" style="font-size:12px">'+esc(l.farmerPhone||'no phone')+(l.farmerEmail?' · '+esc(l.farmerEmail):'')+(l.farmerSince?' · joined '+when(l.farmerSince):'')+'</span>';
+          return '<div style="display:flex;gap:14px;padding:14px 18px;border-top:1px solid var(--line)">'+img+
+            '<div style="flex:1;min-width:0">'+
+              '<div><b>'+esc(l.cropName)+'</b> · '+l.quantity+' '+esc(l.quantityUnit||'kg')+' · '+ksh(l.expectedPrice)+' per '+esc(l.quantityUnit||'kg')+' · '+esc(l.location)+' <span class="muted" style="font-size:12px">#'+l.id+', '+when(l.createdAt)+'</span></div>'+
+              '<div style="margin-top:4px">'+who+'</div>'+
+              (l.description ? '<div class="muted" style="margin-top:4px;font-size:12.5px">'+esc(l.description)+'</div>' : '')+
+              '<div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap">'+
+                '<button class="act green" onclick="reviewListing('+l.id+',\'active\')">Approve listing</button>'+
+                '<button class="act green" onclick="verifyFarmerAndApprove('+l.farmerId+')">Verify farmer &amp; approve all</button>'+
+                '<button class="act line" onclick="reviewListing('+l.id+',\'rejected\')">Reject</button>'+
+              '</div>'+
+            '</div></div>';
+        }).join('');
+        var queue = panel('Waiting for review ('+pending.length+') <span class="muted" style="font-weight:600;font-size:12px">— from sellers you haven\'t verified yet; hidden from buyers until approved</span>',
+          pending.length ? cards : '<div class="muted" style="padding:14px 18px">Nothing waiting. New listings from unverified sellers will appear here.</div>', false);
+        var rows = others.map(function(l){
+          return '<tr><td>#'+l.id+'</td><td><b>'+esc(l.cropName)+'</b></td><td>'+esc(l.farmerName||('farmer #'+l.farmerId))+(l.farmerVerified?' <span class="tag t-green">verified</span>':'')+'</td><td>'+l.quantity+' '+esc(l.quantityUnit||'kg')+'</td><td>'+ksh(l.expectedPrice)+'</td><td>'+esc(l.location)+'</td><td>'+
             '<select onchange="setListingStatus('+l.id+',this.value)">'+
-              ['active','reserved','sold','expired'].map(function(s){return '<option'+(s===l.status?' selected':'')+'>'+s+'</option>';}).join('')+
+              ['active','pending','rejected','reserved','sold','expired'].map(function(s){return '<option'+(s===l.status?' selected':'')+'>'+s+'</option>';}).join('')+
             '</select></td></tr>';
         }).join('');
-        setView(panel('Listings ('+(d.listings||[]).length+')',
+        setView(queue + panel('All listings ('+others.length+')',
           table(['ID','Crop','Farmer','Qty','Price','Location','Status'], rows, 7)));
       });
     }
@@ -806,6 +830,17 @@
     // ── Actions ──
     function setVerify(id, v){ api('/users/verify',{method:'POST',body:JSON.stringify({id:id,verified:v})}).then(function(){ toast('✓ Farmer '+(v?'verified':'unverified')); refresh(); }).catch(function(){ toast('Update failed', true); }); }
     function setPremium(id, v){ api('/users/premium',{method:'POST',body:JSON.stringify({id:id,premium:v})}).then(function(){ toast('✓ Premium '+(v?'granted':'revoked')); refresh(); }).catch(function(){ toast('Update failed', true); }); }
+    function reviewListing(id, s){
+      api('/listings/status',{method:'POST',body:JSON.stringify({id:id,status:s})})
+        .then(function(){ toast(s==='active' ? 'Listing approved — now live' : 'Listing rejected'); refresh(); })
+        .catch(function(){ toast('Update failed', true); });
+    }
+    function verifyFarmerAndApprove(farmerId){
+      if (!confirm('Mark this farmer as verified? All their waiting listings go live now, and future listings go live without review.')) return;
+      api('/users/verify',{method:'POST',body:JSON.stringify({id:farmerId,verified:true})})
+        .then(function(r){ toast('Farmer verified — '+(r.published||0)+' listing(s) published'); refresh(); })
+        .catch(function(){ toast('Update failed', true); });
+    }
     function setListingStatus(id, s){ api('/listings/status',{method:'POST',body:JSON.stringify({id:id,status:s})}).then(function(){ toast('✓ Listing set to '+s); }).catch(function(){ toast('Update failed', true); }); }
     function setOrderStatus(id, s){ api('/orders/status',{method:'POST',body:JSON.stringify({id:id,status:s})}).then(function(){ toast('✓ Order set to '+s); }).catch(function(){ toast('Update failed', true); }); }
     function setDisputeStatus(id, s){ api('/disputes/status',{method:'POST',body:JSON.stringify({id:id,status:s})}).then(function(){ toast('✓ Dispute set to '+s); }).catch(function(){ toast('Update failed', true); }); }

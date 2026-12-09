@@ -1,11 +1,20 @@
 import { z } from "zod";
 import { TRPCError } from "@trpc/server";
 import { createRouter, publicQuery, authedQuery } from "./middleware";
-import { listings, orders, crops, users, ratings, nextSeq, omitMongo, mpesaPayments, paypalPayments, pesapalPayments } from "@db/schema";
+import { listings, orders, crops, users, ratings, disputes, nextSeq, omitMongo, mpesaPayments, paypalPayments, pesapalPayments } from "@db/schema";
 import { CURRENCY } from "@contracts/kenya";
-import { findOrCreateFarmerByPhone, normalizeKenyanPhone, isKenyanMobile } from "./lib/identity";
+import { normalizeKenyanPhone, isKenyanMobile } from "./lib/identity";
 import { alertBuyersOfListing } from "./whatsapp/notify";
 import { isPremiumActive } from "./lib/premium";
+import { initialListingStatus, activatePendingListingsOf } from "./lib/listing-review";
+import { checkRateLimit } from "./lib/rate-limit";
+
+// Per-user limits so one account can't flood the marketplace.
+function limit(key: string, max: number, windowMs: number, what: string) {
+  if (!checkRateLimit(key, max, windowMs)) {
+    throw new TRPCError({ code: "TOO_MANY_REQUESTS", message: `Too many ${what} in a short time. Please wait a while and try again.` });
+  }
+}
 
 // Farmers earn the green verified-seller badge automatically once they've
 // proven themselves with real completed sales — not just a signup checkbox.
@@ -73,18 +82,19 @@ export const marketRouter = createRouter({
       const favSet = new Set(ctx.user?.favoriteListingIds ?? []);
       const withFarmers = rows.map((r: any) => ({ ...withFarmer(r, byId.get(r.farmerId), "card"), isFavorited: favSet.has(r.id) }));
 
-      // Premium sellers rank higher in search/browse results. Array.sort is
-      // stable, so listings keep their newest-first order within each tier.
-      return withFarmers.sort(
-        (a: any, b: any) => (b.farmerPremium ? 1 : 0) - (a.farmerPremium ? 1 : 0),
-      );
+      // Verified sellers first, then premium within each group. Array.sort
+      // is stable, so listings keep their newest-first order within a tier.
+      const rank = (x: any) => (x.farmerVerified ? 2 : 0) + (x.farmerPremium ? 1 : 0);
+      return withFarmers.sort((a: any, b: any) => rank(b) - rank(a));
     }),
 
   getById: publicQuery
     .input(z.object({ id: z.number() }))
-    .query(async ({ input }) => {
+    .query(async ({ ctx, input }) => {
       const r: any = await listings.findOne({ id: input.id }).lean();
       if (!r) return null;
+      // Listings waiting for review (or rejected) are only visible to their seller.
+      if ((r.status === "pending" || r.status === "rejected") && ctx.user?.id !== r.farmerId) return null;
       const f: any = await users.findOne({ id: r.farmerId }).lean();
       return withFarmer(r, f, "detail");
     }),
@@ -188,6 +198,7 @@ export const marketRouter = createRouter({
       }),
     )
     .mutation(async ({ ctx, input }) => {
+      limit(`listing:${ctx.user.id}`, 10, 60 * 60 * 1000, "listings");
       const crop: any = await crops.findOne({ name: input.cropName }).lean();
       const cropId = crop?.id ?? 1;
       const id = await nextSeq("listings");
@@ -205,12 +216,12 @@ export const marketRouter = createRouter({
         currency: input.currency,
         description: input.description ?? null,
         images: input.images ?? [],
-        status: "active",
+        status: initialListingStatus(ctx.user),
       };
       await listings.create(newListing);
-      alertBuyersOfListing(newListing).catch(() => {});
+      if (newListing.status === "active") alertBuyersOfListing(newListing).catch(() => {});
 
-      return { id };
+      return { id, status: newListing.status };
     }),
 
   // Batch version of createOrder for cart checkout (which can span multiple
@@ -232,9 +243,10 @@ export const marketRouter = createRouter({
       }),
     )
     .mutation(async ({ ctx, input }) => {
+      limit(`order:${ctx.user.id}`, 20, 60 * 60 * 1000, "orders");
       const orderIds: number[] = [];
       for (const item of input.items) {
-        const listing: any = await listings.findOne({ id: item.listingId }).lean();
+        const listing: any = await listings.findOne({ id: item.listingId, status: "active" }).lean();
         if (!listing) continue; // stale cart entry (listing sold/removed) — skip, don't fail the whole checkout
 
         const id = await nextSeq("orders");
@@ -257,10 +269,9 @@ export const marketRouter = createRouter({
       return { orderIds };
     }),
 
-  // Public equivalent of `create` for the website's Sell form, which has no
-  // login system — the farmer's phone number is their identity, same as the
-  // WhatsApp bot. Finds-or-creates the farmer, then creates the listing.
-  createPublic: publicQuery
+  // The website's Sell form. Selling needs a signed-in account (vetting):
+  // anonymous listings are no longer accepted.
+  createPublic: authedQuery
     .input(
       z.object({
         cropName: z.string().min(1),
@@ -287,18 +298,17 @@ export const marketRouter = createRouter({
       // it shows in their My Account/orders, and use the number typed here as
       // their WhatsApp contact if they haven't saved one yet. Signed out, the
       // phone number identifies the farmer, as before.
-      let farmer: any;
-      if (ctx.user) {
-        farmer = ctx.user;
-        const updates: Record<string, unknown> = {};
-        const typed = normalizeKenyanPhone(input.farmerPhone);
-        if (!farmer.phone && isKenyanMobile(typed)) updates.phone = typed;
-        if (!farmer.name && input.farmerName.trim()) updates.name = input.farmerName.trim();
-        if (farmer.userType !== "farmer") updates.userType = "farmer";
-        if (Object.keys(updates).length) await users.updateOne({ id: farmer.id }, { $set: updates });
-      } else {
-        farmer = await findOrCreateFarmerByPhone(input.farmerPhone, input.farmerName);
+      limit(`listing:${ctx.user.id}`, 10, 60 * 60 * 1000, "listings");
+      const farmer: any = ctx.user;
+      const updates: Record<string, unknown> = {};
+      const typed = normalizeKenyanPhone(input.farmerPhone);
+      if (!isKenyanMobile(typed)) {
+        throw new TRPCError({ code: "BAD_REQUEST", message: "Enter a valid Kenyan mobile number, e.g. 0712 345 678" });
       }
+      if (!farmer.phone) updates.phone = typed;
+      if (!farmer.name && input.farmerName.trim()) updates.name = input.farmerName.trim();
+      if (farmer.userType !== "farmer") updates.userType = "farmer";
+      if (Object.keys(updates).length) await users.updateOne({ id: farmer.id }, { $set: updates });
       const crop: any = await crops.findOne({ name: input.cropName }).lean();
       const id = await nextSeq("listings");
 
@@ -314,10 +324,10 @@ export const marketRouter = createRouter({
         currency: CURRENCY,
         description: input.description ?? null,
         images: input.images ?? [],
-        status: "active",
+        status: initialListingStatus(farmer),
       };
       await listings.create(newListing);
-      alertBuyersOfListing(newListing).catch(() => {});
+      if (newListing.status === "active") alertBuyersOfListing(newListing).catch(() => {});
 
       // A farmer's location/ward don't change listing-to-listing, and
       // there's no separate profile-edit screen on the website yet —
@@ -328,6 +338,38 @@ export const marketRouter = createRouter({
       if (input.ward && input.ward.trim()) locationUpdate.ward = input.ward.trim();
       await users.updateOne({ id: farmer.id }, { $set: locationUpdate });
 
+      return { id, status: newListing.status };
+    }),
+
+  // "Report this listing" — lands in the admin Disputes list. Needs a
+  // signed-in account so reports can't be spammed anonymously.
+  reportListing: authedQuery
+    .input(z.object({
+      listingId: z.number(),
+      reason: z.enum(["scam", "wrong_info", "bad_quality", "no_response", "other"]),
+      details: z.string().max(500).optional(),
+    }))
+    .mutation(async ({ ctx, input }) => {
+      limit(`report:${ctx.user.id}`, 5, 60 * 60 * 1000, "reports");
+      const listing: any = await listings.findOne({ id: input.listingId }).lean();
+      if (!listing) throw new TRPCError({ code: "NOT_FOUND", message: "That listing no longer exists" });
+      const labels: Record<string, string> = {
+        scam: "Looks like a scam",
+        wrong_info: "Wrong price, quantity or location",
+        bad_quality: "Poor quality or not as described",
+        no_response: "Seller doesn't respond",
+        other: "Other",
+      };
+      const details = input.details?.trim();
+      const id = await nextSeq("disputes");
+      await disputes.create({
+        id,
+        raisedBy: ctx.user.id,
+        listingId: listing.id,
+        source: "web",
+        reason: `Report on listing #${listing.id} (${listing.cropName}): ${labels[input.reason]}${details ? ` — ${details}` : ""}`,
+        status: "open",
+      });
       return { id };
     }),
 
@@ -347,8 +389,9 @@ export const marketRouter = createRouter({
       }),
     )
     .mutation(async ({ ctx, input }) => {
-      const listing: any = await listings.findOne({ id: input.listingId }).lean();
-      if (!listing) throw new Error("Listing not found");
+      limit(`order:${ctx.user.id}`, 20, 60 * 60 * 1000, "orders");
+      const listing: any = await listings.findOne({ id: input.listingId, status: "active" }).lean();
+      if (!listing) throw new Error("This listing isn't available");
 
       const id = await nextSeq("orders");
       await orders.create({
@@ -438,10 +481,11 @@ export const marketRouter = createRouter({
           status: "delivered",
         });
         if (deliveredCount >= VERIFIED_SELLER_ORDER_THRESHOLD) {
-          await users.updateOne(
+          const res = await users.updateOne(
             { id: (order as any).farmerId, verified: { $ne: true } },
             { $set: { verified: true } },
           );
+          if (res.modifiedCount) await activatePendingListingsOf((order as any).farmerId);
         }
       }
 

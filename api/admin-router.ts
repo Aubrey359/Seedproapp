@@ -24,6 +24,8 @@ import {
   omitMongo,
 } from "@db/schema";
 import { checkAndFirePriceAlerts } from "./prices-router";
+import { activatePendingListingsOf } from "./lib/listing-review";
+import { alertBuyersOfListing } from "./whatsapp/notify";
 
 const SETTINGS_FIELDS = [
   "heroHeadline", "heroSubtext", "whatsappNumber",
@@ -123,7 +125,7 @@ admin.get(
       activeListings, totalListings,
       pendingOrders, totalOrders,
       paidAgg, pendingPayments,
-      msgCount, convoUsers, openDisputes,
+      msgCount, convoUsers, openDisputes, pendingListings,
     ] = await Promise.all([
       users.countDocuments({ userType: "farmer" }),
       users.countDocuments({ userType: "buyer" }),
@@ -140,6 +142,7 @@ admin.get(
       advisoryMessages.countDocuments({}),
       advisoryMessages.distinct("userId"),
       disputes.countDocuments({ status: "open" }),
+      listings.countDocuments({ status: "pending" }),
     ]);
     return c.json({
       dbConnected: true,
@@ -153,6 +156,7 @@ admin.get(
         messages: msgCount,
         conversations: convoUsers.length,
         openDisputes,
+        pendingListings,
       },
     });
   }),
@@ -172,7 +176,9 @@ admin.post(
   guard(async (c) => {
     const { id, verified } = await c.req.json();
     await users.updateOne({ id: Number(id) }, { $set: { verified: !!verified } });
-    return c.json({ dbConnected: true, ok: true });
+    // Verifying a farmer publishes everything they had waiting for review.
+    const published = verified ? await activatePendingListingsOf(Number(id)) : 0;
+    return c.json({ dbConnected: true, ok: true, published });
   }),
 );
 
@@ -207,13 +213,27 @@ admin.post(
 admin.get(
   "/listings",
   guard(async (c) => {
-    const rows = omitMongo(await listings.find({}).sort({ createdAt: -1 }).limit(300).lean());
+    const [pending, recent] = await Promise.all([
+      listings.find({ status: "pending" }).sort({ createdAt: 1 }).lean(),
+      listings.find({ status: { $ne: "pending" } }).sort({ createdAt: -1 }).limit(300).lean(),
+    ]);
+    const rows = omitMongo([...pending, ...recent]);
     const ids = [...new Set(rows.map((r: any) => r.farmerId))];
     const farmers = await users.find({ id: { $in: ids } }).lean();
     const byId = new Map(farmers.map((f: any) => [f.id, f]));
     return c.json({
       dbConnected: true,
-      listings: rows.map((r: any) => ({ ...r, farmerName: byId.get(r.farmerId)?.name ?? null })),
+      listings: rows.map((r: any) => {
+        const f: any = byId.get(r.farmerId);
+        return {
+          ...r,
+          farmerName: f?.name ?? null,
+          farmerPhone: f?.phone ?? null,
+          farmerEmail: f?.email ?? null,
+          farmerVerified: !!f?.verified,
+          farmerSince: f?.createdAt ?? null,
+        };
+      }),
     });
   }),
 );
@@ -222,7 +242,14 @@ admin.post(
   "/listings/status",
   guard(async (c) => {
     const { id, status } = await c.req.json();
-    await listings.updateOne({ id: Number(id) }, { $set: { status } });
+    if (!["active", "pending", "rejected", "sold", "reserved", "expired"].includes(status)) {
+      return c.json({ error: "Unknown status" }, 400);
+    }
+    const before: any = await listings.findOneAndUpdate({ id: Number(id) }, { $set: { status } }).lean();
+    // Approving a listing that was waiting for review tells interested buyers.
+    if (before && before.status === "pending" && status === "active") {
+      alertBuyersOfListing({ ...before, status }).catch(() => {});
+    }
     return c.json({ dbConnected: true, ok: true });
   }),
 );
