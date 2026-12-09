@@ -168,6 +168,7 @@
       opts.headers = Object.assign(KEY ? { 'x-admin-key': KEY } : {}, { 'Content-Type':'application/json' }, opts.headers||{});
       return fetch('/api/admin'+path, opts).then(function(r){
         if (r.status === 401) { throw { unauth:true }; }
+        if (!r.ok) { throw { status: r.status, message: 'Server error (' + r.status + ')' }; }
         return r.json();
       });
     }
@@ -197,8 +198,11 @@
         document.getElementById('login').hidden = true;
         document.getElementById('shell').hidden = false;
         nav('overview');
-      }).catch(function(){
-        document.getElementById('loginErr').textContent = 'Invalid key. Try again.';
+      }).catch(function(e){
+        // Only a 401 means the key is wrong; anything else is the server.
+        document.getElementById('loginErr').textContent = (e && e.unauth)
+          ? 'Invalid key. Try again.'
+          : 'Could not reach the admin server' + (e && e.status ? ' (error ' + e.status + ')' : '') + '. Please try again in a moment.';
       });
     }
     function logout(){

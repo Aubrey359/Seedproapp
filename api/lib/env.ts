@@ -6,7 +6,9 @@ const dotenv  = require("dotenv");
 dotenv.config(); // reads .env from cwd by default
 
 function optional(name: string): string {
-  return process.env[name] ?? "";
+  // Trimmed: a value pasted into the Render dashboard with a trailing space
+  // or newline would otherwise silently never match (e.g. ADMIN_KEY).
+  return (process.env[name] ?? "").trim();
 }
 
 export const env = {
