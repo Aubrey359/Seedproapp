@@ -1139,6 +1139,10 @@ function enterApp() {
         '<div class="auth-field"><label>Phone Number</label><input type="tel" id="authPhone" placeholder="e.g. 0712 345 678" /></div>',
         '<button class="auth-submit" id="authSendBtn" onclick="requestOtpCode(\'sms\')">' + SMS_BTN_HTML + '</button>',
         '<button class="auth-submit auth-submit-wa" id="authWaBtn" style="display:none" onclick="requestOtpCode(\'whatsapp\')">' + WA_BTN_HTML + '</button>',
+        '<div id="authGoogleWrap" style="display:none">',
+          '<div class="auth-or"><span>or</span></div>',
+          '<div id="authGoogleBtn" class="auth-google-btn"></div>',
+        '</div>',
       '</div>',
       /* STEP 2: code */
       '<div id="auth-step-code" style="display:none">',
@@ -1167,8 +1171,63 @@ function loadOtpChannels() {
       var waBtn = document.getElementById('authWaBtn');
       if (waBtn) waBtn.style.display = _waOtpAvailable ? '' : 'none';
       renderResendRow();
+      if (c && c.googleClientId) initGoogleSignIn(c.googleClientId);
     })
     .catch(function() {});
+}
+
+/* ── Sign in with Google ─────────────────────────────────────
+   Loads Google Identity Services only when the server has a client ID
+   configured, renders Google's own button, and posts the ID token it
+   returns to auth.googleSignIn, which verifies it and sets the session. */
+var _googleScriptPromise = null;
+function loadGoogleScript() {
+  if (window.google && google.accounts && google.accounts.id) return Promise.resolve();
+  if (_googleScriptPromise) return _googleScriptPromise;
+  _googleScriptPromise = new Promise(function(resolve, reject) {
+    var s = document.createElement('script');
+    s.src = 'https://accounts.google.com/gsi/client';
+    s.async = true; s.defer = true;
+    s.onload = function() { resolve(); };
+    s.onerror = function() { _googleScriptPromise = null; reject(new Error('Could not load Google sign-in')); };
+    document.head.appendChild(s);
+  });
+  return _googleScriptPromise;
+}
+
+function initGoogleSignIn(clientId) {
+  loadGoogleScript().then(function() {
+    var wrap = document.getElementById('authGoogleWrap');
+    var target = document.getElementById('authGoogleBtn');
+    if (!wrap || !target) return;
+    google.accounts.id.initialize({ client_id: clientId, callback: handleGoogleCredential, ux_mode: 'popup' });
+    wrap.style.display = '';
+    target.innerHTML = '';
+    var dark = document.documentElement.getAttribute('data-theme') === 'dark';
+    google.accounts.id.renderButton(target, {
+      type: 'standard', theme: dark ? 'filled_black' : 'outline', size: 'large',
+      shape: 'pill', text: 'continue_with', logo_alignment: 'center',
+      width: Math.min(400, Math.max(200, target.offsetWidth || 320)),
+    });
+  }).catch(function() { /* button just stays hidden; phone sign-in still works */ });
+}
+
+function handleGoogleCredential(response) {
+  if (!response || !response.credential) { showToast('❌ Google sign-in was cancelled'); return; }
+  showToast('⏳ Signing you in…');
+  fetch('/api/trpc/auth.googleSignIn', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ json: { credential: response.credential } })
+  })
+  .then(function(r){ return r.json(); })
+  .then(function(data) {
+    if (data.error) throw new Error(trpcErrorMessage(data.error) || 'Google sign-in failed');
+    closeAuth();
+    checkAuthState();
+    showToast('✅ Welcome to Shamba Sokoni!');
+  })
+  .catch(function(err) { showToast('❌ ' + (err.message || 'Google sign-in failed')); });
 }
 
 function closeAuth() {
@@ -1317,7 +1376,7 @@ function renderAuthState() {
   var btn = document.getElementById('signInBtn');
   if (!btn) return;
   if (CURRENT_USER) {
-    btn.textContent = '👤 ' + (CURRENT_USER.name || CURRENT_USER.phone || 'Account');
+    btn.textContent = '👤 ' + (CURRENT_USER.name || CURRENT_USER.phone || CURRENT_USER.email || 'Account');
     btn.onclick = function() { showPage('account'); };
   } else {
     btn.textContent = 'Sign In';

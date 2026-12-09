@@ -1120,6 +1120,9 @@ footer::before { content: ''; position: absolute; right: -60px; top: -60px; widt
 .auth-submit-wa { background:#25D366; box-shadow:0 4px 14px rgba(37,211,102,.3); margin-top:10px; }
 .auth-submit-wa:hover { box-shadow:0 8px 24px rgba(37,211,102,.4); }
 .auth-switch { margin-top:8px; }
+.auth-or { display:flex; align-items:center; gap:10px; margin:16px 0 12px; color:var(--grey-text); font-size:12px; font-weight:700; font-family:'Nunito',sans-serif; text-transform:uppercase; letter-spacing:.06em; }
+.auth-or::before, .auth-or::after { content:''; flex:1; height:1px; background:var(--grey-border); }
+.auth-google-btn { display:flex; justify-content:center; min-height:44px; }
 .auth-role-row { display:flex; gap:8px; }
 .role-btn { flex:1; height:44px; border-radius:var(--radius); border:2px solid var(--grey-border); background:var(--white); font-size:13px; font-weight:800; cursor:pointer; font-family:'Nunito',sans-serif; transition:all .2s; }
 .role-btn.active { border-color:var(--green); background:var(--green-pale); color:var(--green-dark); }

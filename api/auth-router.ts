@@ -11,6 +11,8 @@ import { sendWhatsAppOtp, sendSmsDetailed, isWhatsAppConfigured } from "./whatsa
 import { signSessionToken } from "./kimi/session";
 import { stkPush, normalizePhone as normalizeMpesaPhone } from "./lib/mpesa";
 import { polygonAcres } from "./lib/geo";
+import { verifyGoogleIdToken } from "./lib/google";
+import { env } from "./lib/env";
 
 const OTP_TTL_MS = 5 * 60 * 1000;
 // Matches the resend countdown shown in the sign-in UI — keep these in sync.
@@ -55,7 +57,56 @@ export const authRouter = createRouter({
 
   // Which ways of receiving a login code actually work on this server, so the
   // sign-in screen only offers WhatsApp once a real provider is connected.
-  otpChannels: publicQuery.query(() => ({ sms: true, whatsapp: isWhatsAppConfigured() })),
+  // googleClientId is public by design (Google's button needs it in the page).
+  otpChannels: publicQuery.query(() => ({
+    sms: true,
+    whatsapp: isWhatsAppConfigured(),
+    googleClientId: env.googleClientId || null,
+  })),
+
+  // "Sign in with Google" — no SMS needed, so it works for Safaricom users
+  // while the SMS sender ID is pending. Accounts are keyed by Google's stable
+  // user id; an existing account with the same verified email is reused.
+  googleSignIn: publicQuery
+    .input(z.object({ credential: z.string().min(20), userType: z.enum(["farmer", "buyer", "aggregator"]).optional() }))
+    .mutation(async ({ input, ctx }) => {
+      if (!env.googleClientId) {
+        throw new TRPCError({ code: "PRECONDITION_FAILED", message: "Google sign-in isn't set up yet." });
+      }
+      const profile = await verifyGoogleIdToken(input.credential);
+      if (!profile) {
+        throw new TRPCError({ code: "UNAUTHORIZED", message: "Google sign-in failed. Please try again." });
+      }
+
+      const unionId = "google_" + profile.sub;
+      let user: any = await users.findOne({ unionId }).lean();
+      if (!user && profile.email && profile.emailVerified) {
+        user = await users.findOne({ email: profile.email }).lean();
+      }
+      if (!user) {
+        const id = await nextSeq("users");
+        const created = await users.create({
+          id,
+          unionId,
+          email: profile.email,
+          name: profile.name,
+          avatar: profile.picture,
+          userType: input.userType || "farmer",
+        });
+        user = created.toObject();
+      } else {
+        // Fill in anything the account is missing, never overwrite.
+        const updates: Record<string, unknown> = {};
+        if (!user.name && profile.name) updates.name = profile.name;
+        if (!user.email && profile.email && profile.emailVerified) updates.email = profile.email;
+        if (!user.avatar && profile.picture) updates.avatar = profile.picture;
+        if (Object.keys(updates).length) await users.updateOne({ id: user.id }, { $set: updates });
+      }
+
+      const token = await signSessionToken({ unionId: user.unionId, clientId: "shamba-web" });
+      setSessionCookie(ctx, token, Session.maxAgeMs / 1000);
+      return { id: user.id, name: user.name ?? profile.name ?? null, email: user.email ?? profile.email ?? null };
+    }),
 
   requestOtp: publicQuery
     .input(z.object({ phone: z.string().min(9), channel: z.enum(["whatsapp", "sms"]).default("whatsapp") }))

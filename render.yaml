@@ -134,6 +134,11 @@ services:
       - key: AT_ENV
         sync: false
 
+      # ── Sign in with Google ────────────────────────────────────
+      # OAuth Web client ID (not a secret). Unset = Google button hidden.
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+
       # ── AI assistant ───────────────────────────────────────────
       # Unset is fine: the assistant falls back to its built-in rules.
       - key: ANTHROPIC_API_KEY
