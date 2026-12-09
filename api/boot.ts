@@ -277,5 +277,8 @@ if (env.isProduction || process.env.PORT) {
   const port = parseInt(process.env.PORT || "3000");
   serve({ fetch: app.fetch, port }, () => {
     console.log(`Server running on http://localhost:${port}/`);
+    console.log(env.googleClientId
+      ? `Google sign-in: ON (client ${env.googleClientId.slice(0, 12)}…)`
+      : "Google sign-in: OFF - GOOGLE_CLIENT_ID is not set, so the phone sign-in is shown instead");
   });
 }

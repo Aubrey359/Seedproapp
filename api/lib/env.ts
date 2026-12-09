@@ -16,7 +16,7 @@ export const env = {
   appSecret:    optional("APP_SECRET") || "seedpro-dev-secret",
   // OAuth 2.0 Web client ID from Google Cloud Console, for "Sign in with
   // Google". Not a secret (it's sent to the browser). Unset = button hidden.
-  googleClientId: optional("GOOGLE_CLIENT_ID"),
+  googleClientId: optional("GOOGLE_CLIENT_ID") || optional("VITE_GOOGLE_CLIENT_ID") || optional("GOOGLE_OAUTH_CLIENT_ID"),
   isProduction: process.env.NODE_ENV === "production",
   kimiAuthUrl:  optional("KIMI_AUTH_URL"),
   kimiOpenUrl:  optional("KIMI_OPEN_URL"),
