@@ -20,7 +20,7 @@
     a{ color:inherit; }
 
     /* Login */
-    #login{ position:fixed; inset:0; background:linear-gradient(135deg,#0A4F2D,#16A863); display:flex; align-items:center; justify-content:center; z-index:50; }
+    #login{ position:fixed; inset:0; background:#0E6B3D; display:flex; align-items:center; justify-content:center; z-index:50; }
     .login-card{ background:#fff; border-radius:18px; padding:32px 28px; width:340px; box-shadow:0 20px 60px rgba(0,0,0,.3); text-align:center; }
     .login-card img{ width:60px; height:60px; margin-bottom:12px; }
     .login-card h1{ font-size:20px; margin-bottom:4px; }
@@ -39,7 +39,10 @@
     .nav-item{ display:flex; align-items:center; gap:10px; padding:11px 12px; border-radius:10px; cursor:pointer; font-weight:700; font-size:14px; color:#cfe3d0; border:none; background:none; width:100%; text-align:left; font-family:inherit; }
     .nav-item:hover{ background:rgba(255,255,255,.08); color:#fff; }
     .nav-item.active{ background:#16A863; color:#fff; box-shadow:inset 3px 0 0 #F5B942; }
-    .nav-ico{ width:20px; text-align:center; }
+    .nav-ico{ width:20px; text-align:center; display:inline-flex; justify-content:center; }
+    .ic{ width:1em; height:1em; display:inline-block; vertical-align:-0.14em; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; flex-shrink:0; }
+    .nav-ico .ic{ width:18px; height:18px; }
+    .banner .ic, .panel-h .ic, .tag .ic{ margin-right:.3em; }
     .sb-foot{ margin-top:auto; padding:10px 8px; font-size:11px; color:#7fae83; }
 
     main{ flex:1; min-width:0; }
@@ -96,6 +99,8 @@
   </style>
 </head>
 <body>
+<!-- Icon sprite (Lucide, ISC licence) -->
+<svg xmlns="http://www.w3.org/2000/svg" style="position:absolute;width:0;height:0;overflow:hidden" aria-hidden="true"><symbol id="i-calendar" viewBox="0 0 24 24"><path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/></symbol><symbol id="i-chart-column" viewBox="0 0 24 24"><path d="M3 3v16a2 2 0 0 0 2 2h16"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/></symbol><symbol id="i-credit-card" viewBox="0 0 24 24"><rect width="20" height="14" x="2" y="5" rx="2"/><line x1="2" x2="22" y1="10" y2="10"/></symbol><symbol id="i-flag" viewBox="0 0 24 24"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" x2="4" y1="22" y2="15"/></symbol><symbol id="i-flask-conical" viewBox="0 0 24 24"><path d="M10 2v7.527a2 2 0 0 1-.211.896L4.72 20.55a1 1 0 0 0 .9 1.45h12.76a1 1 0 0 0 .9-1.45l-5.069-10.127A2 2 0 0 1 14 9.527V2"/><path d="M8.5 2h7"/><path d="M7 16h10"/></symbol><symbol id="i-megaphone" viewBox="0 0 24 24"><path d="m3 11 18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/></symbol><symbol id="i-message-circle" viewBox="0 0 24 24"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/></symbol><symbol id="i-messages-square" viewBox="0 0 24 24"><path d="M14 9a2 2 0 0 1-2 2H6l-4 4V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2z"/><path d="M18 9h2a2 2 0 0 1 2 2v11l-4-4h-6a2 2 0 0 1-2-2v-1"/></symbol><symbol id="i-notebook-pen" viewBox="0 0 24 24"><path d="M13.4 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7.4"/><path d="M2 6h4"/><path d="M2 10h4"/><path d="M2 14h4"/><path d="M2 18h4"/><path d="M21.378 5.626a1 1 0 1 0-3.004-3.004l-5.01 5.012a2 2 0 0 0-.506.854l-.837 2.87a.5.5 0 0 0 .62.62l2.87-.837a2 2 0 0 0 .854-.506z"/></symbol><symbol id="i-package" viewBox="0 0 24 24"><path d="m7.5 4.27 9 5.15"/><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></symbol><symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="M12 5v14"/></symbol><symbol id="i-sprout" viewBox="0 0 24 24"><path d="M7 20h10"/><path d="M10 20c5.5-2.5.8-6.4 3-10"/><path d="M9.5 9.4c1.1.8 1.8 2.2 2.3 3.7-2 .4-3.5.4-4.8-.3-1.2-.6-2.3-1.9-3-4.2 2.8-.5 4.4 0 5.5.8z"/><path d="M14.1 6a7 7 0 0 0-1.1 4c1.9-.1 3.3-.6 4.3-1.4 1-1 1.6-2.3 1.7-4.6-2.7.1-4 1-4.9 2z"/></symbol><symbol id="i-star" viewBox="0 0 24 24"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></symbol><symbol id="i-trending-up" viewBox="0 0 24 24"><polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/></symbol><symbol id="i-triangle-alert" viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></symbol><symbol id="i-users" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></symbol><symbol id="i-wheat" viewBox="0 0 24 24"><path d="M2 22 16 8"/><path d="M3.47 12.53 5 11l1.53 1.53a3.5 3.5 0 0 1 0 4.94L5 19l-1.53-1.53a3.5 3.5 0 0 1 0-4.94Z"/><path d="M7.47 8.53 9 7l1.53 1.53a3.5 3.5 0 0 1 0 4.94L9 15l-1.53-1.53a3.5 3.5 0 0 1 0-4.94Z"/><path d="M11.47 4.53 13 3l1.53 1.53a3.5 3.5 0 0 1 0 4.94L13 11l-1.53-1.53a3.5 3.5 0 0 1 0-4.94Z"/><path d="M20 2h2v2a4 4 0 0 1-4 4h-2V6a4 4 0 0 1 4-4Z"/><path d="M11.47 17.47 13 19l-1.53 1.53a3.5 3.5 0 0 1-4.94 0L5 19l1.53-1.53a3.5 3.5 0 0 1 4.94 0Z"/><path d="M15.47 13.47 17 15l-1.53 1.53a3.5 3.5 0 0 1-4.94 0L9 15l1.53-1.53a3.5 3.5 0 0 1 4.94 0Z"/><path d="M19.47 9.47 21 11l-1.53 1.53a3.5 3.5 0 0 1-4.94 0L13 11l1.53-1.53a3.5 3.5 0 0 1 4.94 0Z"/></symbol></svg>
   <!-- LOGIN -->
   <div id="login">
     <div class="login-card">
@@ -115,18 +120,18 @@
         <img src="/images/admin-icon.svg" alt="" />
         <div><b>Shamba Sokoni</b><span>ADMIN</span></div>
       </div>
-      <button class="nav-item active" data-sec="overview" onclick="nav('overview')"><span class="nav-ico">📊</span> Overview</button>
-      <button class="nav-item" data-sec="listings" onclick="nav('listings')"><span class="nav-ico">🌾</span> Listings</button>
-      <button class="nav-item" data-sec="farmers" onclick="nav('farmers')"><span class="nav-ico">👩🏾‍🌾</span> Farmers &amp; Users</button>
-      <button class="nav-item" data-sec="orders" onclick="nav('orders')"><span class="nav-ico">📦</span> Orders</button>
-      <button class="nav-item" data-sec="payments" onclick="nav('payments')"><span class="nav-ico">💳</span> Payments</button>
-      <button class="nav-item" data-sec="prices" onclick="nav('prices')"><span class="nav-ico">📈</span> Market Prices</button>
-      <button class="nav-item" data-sec="cropguides" onclick="nav('cropguides')"><span class="nav-ico">🌱</span> Crop Guides</button>
-      <button class="nav-item" data-sec="announcements" onclick="nav('announcements')"><span class="nav-ico">📢</span> Ads &amp; Events</button>
-      <button class="nav-item" data-sec="farmerposts" onclick="nav('farmerposts')"><span class="nav-ico">🗣️</span> Farmer Updates</button>
-      <button class="nav-item" data-sec="whatsapp" onclick="nav('whatsapp')"><span class="nav-ico">💬</span> WhatsApp Bot</button>
-      <button class="nav-item" data-sec="disputes" onclick="nav('disputes')"><span class="nav-ico">🚩</span> Disputes</button>
-      <button class="nav-item" data-sec="content" onclick="nav('content')"><span class="nav-ico">📝</span> Site Content</button>
+      <button class="nav-item active" data-sec="overview" onclick="nav('overview')"><span class="nav-ico"><svg class=ic aria-hidden=true><use href=#i-chart-column></use></svg></span> Overview</button>
+      <button class="nav-item" data-sec="listings" onclick="nav('listings')"><span class="nav-ico"><svg class=ic aria-hidden=true><use href=#i-wheat></use></svg></span> Listings</button>
+      <button class="nav-item" data-sec="farmers" onclick="nav('farmers')"><span class="nav-ico"><svg class=ic aria-hidden=true><use href=#i-users></use></svg></span> Farmers &amp; Users</button>
+      <button class="nav-item" data-sec="orders" onclick="nav('orders')"><span class="nav-ico"><svg class=ic aria-hidden=true><use href=#i-package></use></svg></span> Orders</button>
+      <button class="nav-item" data-sec="payments" onclick="nav('payments')"><span class="nav-ico"><svg class=ic aria-hidden=true><use href=#i-credit-card></use></svg></span> Payments</button>
+      <button class="nav-item" data-sec="prices" onclick="nav('prices')"><span class="nav-ico"><svg class=ic aria-hidden=true><use href=#i-trending-up></use></svg></span> Market Prices</button>
+      <button class="nav-item" data-sec="cropguides" onclick="nav('cropguides')"><span class="nav-ico"><svg class=ic aria-hidden=true><use href=#i-sprout></use></svg></span> Crop Guides</button>
+      <button class="nav-item" data-sec="announcements" onclick="nav('announcements')"><span class="nav-ico"><svg class=ic aria-hidden=true><use href=#i-megaphone></use></svg></span> Ads &amp; Events</button>
+      <button class="nav-item" data-sec="farmerposts" onclick="nav('farmerposts')"><span class="nav-ico"><svg class=ic aria-hidden=true><use href=#i-messages-square></use></svg></span> Farmer Updates</button>
+      <button class="nav-item" data-sec="whatsapp" onclick="nav('whatsapp')"><span class="nav-ico"><svg class=ic aria-hidden=true><use href=#i-message-circle></use></svg></span> WhatsApp Bot</button>
+      <button class="nav-item" data-sec="disputes" onclick="nav('disputes')"><span class="nav-ico"><svg class=ic aria-hidden=true><use href=#i-flag></use></svg></span> Disputes</button>
+      <button class="nav-item" data-sec="content" onclick="nav('content')"><span class="nav-ico"><svg class=ic aria-hidden=true><use href=#i-notebook-pen></use></svg></span> Site Content</button>
       <div class="sb-foot">v1 · key-gated REST API</div>
     </aside>
     <main>
@@ -161,7 +166,7 @@
       if (connected){ p.className='pill ok'; p.textContent='DB: connected'; }
       else { p.className='pill off'; p.textContent='DB: not connected'; }
     }
-    function dbBanner(){ return '<div class="banner">⚠️ MongoDB is not connected. Add your Atlas <code>MONGODB_URI</code> to <code>.env</code> and restart — then live data appears here.</div>'; }
+    function dbBanner(){ return '<div class="banner"><svg class=ic aria-hidden=true><use href=#i-triangle-alert></use></svg> MongoDB is not connected. Add your Atlas <code>MONGODB_URI</code> to <code>.env</code> and restart — then live data appears here.</div>'; }
     function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];}); }
     function ksh(n){ return 'KSh ' + Number(n||0).toLocaleString(); }
     function when(d){ if(!d) return '—'; var t=new Date(d); return isNaN(t)?'—':t.toLocaleDateString('en-GB',{day:'2-digit',month:'short'})+' '+t.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'}); }
@@ -257,7 +262,7 @@
         if (!d.dbConnected) return setView(dbBanner());
         var rows = (d.users||[]).map(function(u){
           var status = (u.verified?'<span class="tag t-green">verified</span>':'<span class="tag t-amber">unverified</span>') +
-            (u.premium?' <span class="tag t-blue">⭐ premium</span>':'');
+            (u.premium?' <span class="tag t-blue"><svg class=ic aria-hidden=true><use href=#i-star></use></svg> premium</span>':'');
           var locOpts = '<option value="">— region —</option>' + KENYA_COUNTIES.map(function(c){
             return '<option'+(c===u.location?' selected':'')+'>'+c+'</option>';
           }).join('');
@@ -555,7 +560,7 @@
         '</div>';
     }
     function announcementCardHTML(a){
-      var label = a.type === 'event' ? '📅 Event' : '🧪 Fertilizer Ad';
+      var label = a.type === 'event' ? '<svg class=ic aria-hidden=true><use href=#i-calendar></use></svg> Event' : '<svg class=ic aria-hidden=true><use href=#i-flask-conical></use></svg> Fertilizer Ad';
       if (a.active === false) label += ' <span class="tag t-grey">hidden</span>';
       return '<div class="panel" style="margin-bottom:0"><div class="panel-h">'+label+'</div>'+
         '<div style="padding:14px 18px;display:flex;flex-direction:column;gap:10px">'+
@@ -567,7 +572,7 @@
         '</div></div>';
     }
     function newAnnouncementCardHTML(){
-      return '<div class="panel" style="margin-bottom:0;border-style:dashed"><div class="panel-h">➕ Add New</div>'+
+      return '<div class="panel" style="margin-bottom:0;border-style:dashed"><div class="panel-h"><svg class=ic aria-hidden=true><use href=#i-plus></use></svg> Add New</div>'+
         '<div style="padding:14px 18px;display:flex;flex-direction:column;gap:10px">'+
           announcementFieldsHTML('new', null)+
           '<button class="act green" style="align-self:flex-start" onclick="saveAnnouncement(null)">Add</button>'+

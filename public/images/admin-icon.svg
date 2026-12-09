@@ -1,23 +1,12 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Shamba Sokoni Admin">
-  <defs>
-    <linearGradient id="ssa-bg" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#1A2126"/><stop offset="1" stop-color="#0D1114"/>
-    </linearGradient>
-    <linearGradient id="ssa-gold" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#D9A93C"/><stop offset="1" stop-color="#B8860B"/>
-    </linearGradient>
-    <linearGradient id="ssa-leaf" x1="0" y1="1" x2="1" y2="0">
-      <stop offset="0" stop-color="#3E6B50"/><stop offset="1" stop-color="#5C8D6A"/>
-    </linearGradient>
-  </defs>
-  <rect width="512" height="512" rx="116" fill="url(#ssa-bg)"/>
+  <rect width="512" height="512" rx="116" fill="#141A1E"/>
   <rect x="2" y="2" width="508" height="508" rx="114" fill="none" stroke="#F9C802" stroke-opacity=".14" stroke-width="4"/>
   <!-- brand mark, muted for the admin surface -->
   <g transform="translate(-24,-40) scale(0.82)">
     <path d="M170 256 C 170 166 342 166 342 256" fill="none" stroke="#4C7A5A" stroke-width="24" stroke-linecap="round"/>
-    <path d="M254 252 C 244 190 286 130 356 114 C 362 184 326 238 254 252 Z" fill="url(#ssa-leaf)"/>
+    <path d="M254 252 C 244 190 286 130 356 114 C 362 184 326 238 254 252 Z" fill="#4C7A5A"/>
     <path d="M256 250 C 288 208 316 176 348 144" fill="none" stroke="#0D1114" stroke-opacity=".4" stroke-width="10" stroke-linecap="round"/>
-    <path d="M112 244 H400 L360 396 C 356 412 344 420 328 420 H184 C 168 420 156 412 152 396 Z" fill="url(#ssa-gold)"/>
+    <path d="M112 244 H400 L360 396 C 356 412 344 420 328 420 H184 C 168 420 156 412 152 396 Z" fill="#C9982A"/>
     <g fill="#0D1114" fill-opacity=".35">
       <rect x="192" y="286" width="24" height="92" rx="12"/>
       <rect x="244" y="286" width="24" height="92" rx="12"/>
