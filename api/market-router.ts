@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { TRPCError } from "@trpc/server";
 import { createRouter, publicQuery, authedQuery } from "./middleware";
-import { listings, orders, crops, users, ratings, nextSeq, omitMongo } from "@db/schema";
+import { listings, orders, crops, users, ratings, nextSeq, omitMongo, mpesaPayments, paypalPayments, pesapalPayments } from "@db/schema";
 import { CURRENCY } from "@contracts/kenya";
 import { findOrCreateFarmerByPhone } from "./lib/identity";
 import { alertBuyersOfListing } from "./whatsapp/notify";
@@ -94,6 +94,29 @@ export const marketRouter = createRouter({
   // Sorting by the buyer's chosen location happens client-side, same as the
   // Shop page's "near me" sort — no separate server-side geo logic to keep
   // in sync with it.
+  // Real numbers for the homepage stats strip — counted from the database,
+  // never hard-coded. "Traded" is money actually received for orders.
+  publicStats: publicQuery.query(async () => {
+    const sumOf = async (model: any, field: string, match: Record<string, unknown>) => {
+      const r = await model.aggregate([{ $match: match }, { $group: { _id: null, t: { $sum: "$" + field } } }]);
+      return r[0]?.t ?? 0;
+    };
+    const [farmers, activeListings, counties, mpesa, paypal, pesapal] = await Promise.all([
+      users.countDocuments({ userType: "farmer" }),
+      listings.countDocuments({ status: "active" }),
+      listings.distinct("location", { status: "active" }),
+      sumOf(mpesaPayments, "amount", { status: "completed", purpose: "order" }),
+      sumOf(paypalPayments, "amountKes", { status: "completed" }),
+      sumOf(pesapalPayments, "amount", { status: "completed" }),
+    ]);
+    return {
+      farmers,
+      listings: activeListings,
+      counties: counties.filter(Boolean).length,
+      tradedKes: Math.round(mpesa + paypal + pesapal),
+    };
+  }),
+
   nearbyFarmers: publicQuery.query(async () => {
     const farmers = await users.find({ userType: "farmer", verified: true }).lean();
     const farmerIds = farmers.map((f: any) => f.id);

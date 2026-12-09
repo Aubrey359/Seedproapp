@@ -2794,7 +2794,59 @@ function showToast(msg, kind) {
 }
 
 
+/* ── HOME: live stats + prices (real data only, nothing hard-coded) ── */
+function shortKes(n) {
+  if (n >= 1e6) return (n / 1e6).toFixed(n >= 1e7 ? 0 : 1).replace(/\.0$/, '') + 'M';
+  if (n >= 1e3) return (n / 1e3).toFixed(n >= 1e4 ? 0 : 1).replace(/\.0$/, '') + 'K';
+  return String(n);
+}
+function loadHomeStats() {
+  fetch('/api/trpc/market.publicStats')
+    .then(function(r){ return r.json(); })
+    .then(function(d) {
+      var st = d && d.result && d.result.data && d.result.data.json;
+      // Nothing to show yet: hide the strip rather than advertise zeros.
+      if (!st || (!st.farmers && !st.listings)) return;
+      var set = function(id, v){ var e = document.getElementById(id); if (e) e.textContent = v; };
+      set('statFarmers', Number(st.farmers || 0).toLocaleString());
+      set('statListings', Number(st.listings || 0).toLocaleString());
+      set('statCounties', Number(st.counties || 0).toLocaleString());
+      set('statTraded', shortKes(Number(st.tradedKes || 0)));
+      var strip = document.getElementById('statsStrip');
+      if (strip) strip.style.display = '';
+    })
+    .catch(function() { /* strip stays hidden rather than showing made-up numbers */ });
+}
+function loadHomePrices() {
+  var el = document.getElementById('homePriceRows');
+  if (!el) return;
+  var empty = function(msg){ el.innerHTML = '<div class="price-row-item"><div class="price-crop" style="grid-column:1/-1;color:var(--grey-text);font-weight:600">' + msg + '</div></div>'; };
+  fetch('/api/trpc/prices.getTowns')
+    .then(function(r){ return r.json(); })
+    .then(function(d) {
+      var towns = (d.result && d.result.data && d.result.data.json) || [];
+      if (!towns.length) { empty('Market prices will appear here once they\'re published.'); return null; }
+      var town = towns.indexOf('Nairobi') >= 0 ? 'Nairobi' : towns[0];
+      return fetch('/api/trpc/prices.getByTown?input=' + encodeURIComponent(JSON.stringify({ json: { town: town } })))
+        .then(function(r){ return r.json(); })
+        .then(function(d2) {
+          var rows = ((d2.result && d2.result.data && d2.result.data.json) || []).slice(0, 6);
+          if (!rows.length) { empty('Market prices will appear here once they\'re published.'); return; }
+          el.innerHTML = rows.map(function(p) {
+            var cls = p.trend === 'up' ? 'trend-up' : p.trend === 'down' ? 'trend-down' : 'trend-flat';
+            var arrow = p.trend === 'up' ? '▲' : p.trend === 'down' ? '▼' : '→';
+            return '<div class="price-row-item"><div class="price-crop">' + escChat(p.cropName) + '</div>' +
+              '<div class="price-val">' + Number(p.wholesalePrice || 0) + '</div>' +
+              '<div class="' + cls + '">' + arrow + ' ' + Math.abs(p.trendPercent || 0) + '%</div></div>';
+          }).join('');
+        });
+    })
+    .catch(function() { empty('Couldn\'t load prices right now.'); });
+}
+
 /* ── INIT ── */
+loadHomeStats();
+loadHomePrices();
 updateCart();
 document.querySelectorAll('.buyer-location-sel').forEach(function(sel){ sel.value = BUYER_LOCATION; });
 updateNearMeBanner();

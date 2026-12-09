@@ -133,25 +133,25 @@
   </div>
 
   <!-- STATS -->
-  <div class="stats-strip">
+  <div class="stats-strip" id="statsStrip" style="display:none">
     <div class="stat-item">
       <div class="stat-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 20c0-3.5 2.5-6 5.5-6s5.5 2.5 5.5 6"/><circle cx="17" cy="9" r="2.6"/><path d="M15.5 20c.3-2.8 2-5 4.5-5.2"/></svg></div>
-      <div class="stat-num">2,400+</div>
+      <div class="stat-num" id="statFarmers">—</div>
       <div class="stat-lbl">Farmers</div>
     </div>
     <div class="stat-item">
       <div class="stat-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8l9-5 9 5-9 5-9-5z"/><path d="M3 8v9l9 5 9-5V8"/><path d="M12 13v9"/></svg></div>
-      <div class="stat-num">8,100+</div>
+      <div class="stat-num" id="statListings">—</div>
       <div class="stat-lbl">Listings</div>
     </div>
     <div class="stat-item">
       <div class="stat-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s7-7.5 7-12.5A7 7 0 105 8.5C5 13.5 12 21 12 21z"/><circle cx="12" cy="8.5" r="2.5"/></svg></div>
-      <div class="stat-num">47</div>
+      <div class="stat-num" id="statCounties">—</div>
       <div class="stat-lbl">Counties</div>
     </div>
     <div class="stat-item">
       <div class="stat-icon"><img class="mpesa-icon" src="/images/mpesa-logo.png" alt="M-Pesa" /></div>
-      <div class="stat-num">50M+</div>
+      <div class="stat-num" id="statTraded">—</div>
       <div class="stat-lbl">KSh Traded</div>
     </div>
   </div>
@@ -221,12 +221,7 @@
     </div>
     <div class="prices-table">
       <div class="price-head"><span>Crop</span><span>KSh/kg</span><span>Trend</span></div>
-      <div class="price-row-item"><div class="price-crop">Tomato</div><div class="price-val">95</div><div class="trend-up">▲ 12%</div></div>
-      <div class="price-row-item"><div class="price-crop">Maize</div><div class="price-val">42</div><div class="trend-down">▼ 3%</div></div>
-      <div class="price-row-item"><div class="price-crop">Avocado</div><div class="price-val">85</div><div class="trend-up">▲ 8%</div></div>
-      <div class="price-row-item"><div class="price-crop">Coffee AA</div><div class="price-val">320</div><div class="trend-up">▲ 5%</div></div>
-      <div class="price-row-item"><div class="price-crop">Onion</div><div class="price-val">110</div><div class="trend-up">▲ 15%</div></div>
-      <div class="price-row-item"><div class="price-crop">Pishori Rice</div><div class="price-val">185</div><div class="trend-down">▼ 2%</div></div>
+      <div id="homePriceRows"><div class="price-row-item"><div class="price-crop" style="grid-column:1/-1;color:var(--grey-text);font-weight:600">Loading prices…</div></div></div>
     </div>
   </div>
 
@@ -260,7 +255,7 @@
   <!-- HOME CTA -->
   <div class="home-cta">
     <h2>Start Selling Your Harvest Today</h2>
-    <p>Join 2,400 Kenyan farmers selling directly to buyers — zero commission, M-Pesa payments, verified badges.</p>
+    <p>Join Kenyan farmers selling directly to buyers — zero commission, M-Pesa payments, verified badges.</p>
     <button class="btn-hero-white" onclick="showPage('sell')"><svg class=ic aria-hidden=true><use href=#i-sprout></use></svg> Register Free — Takes 60 Seconds</button>
     <div class="mpesa"><svg class=ic aria-hidden=true><use href=#i-wallet></use></svg> M-Pesa · Airtel Money · Bank Transfer · Cash on Delivery</div>
   </div>
@@ -1057,7 +1052,7 @@
   <!-- TRUST PILLS -->
   <div class="trust-row">
     <div class="trust-pill"><svg class=ic aria-hidden=true><use href=#i-circle-check></use></svg> Free to List</div>
-    <div class="trust-pill"><svg class=ic aria-hidden=true><use href=#i-trending-up></use></svg> 30,000+ Buyers</div>
+    <div class="trust-pill"><svg class=ic aria-hidden=true><use href=#i-trending-up></use></svg> Direct to Buyers</div>
     <div class="trust-pill"><img class="mpesa-icon" src="/images/mpesa-logo.png" alt="M-Pesa" /> Payments</div>
     <div class="trust-pill"><svg class=ic aria-hidden=true><use href=#i-truck></use></svg> Pickup &amp; Delivery</div>
     <div class="trust-pill"><svg class=ic aria-hidden=true><use href=#i-lock></use></svg> Secure Transactions</div>
