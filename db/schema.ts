@@ -200,6 +200,18 @@ const orderSchema = new Schema(
     deliveryMethod: { type: String, enum: ["pickup", "delivery"], default: "pickup" },
     notes: String,
     status: { type: String, enum: ["pending", "confirmed", "in_transit", "delivered", "cancelled"], default: "pending" },
+    // ── Payment hold ──
+    // Buyers pay Shamba Sokoni, not the farmer. The money is held until the
+    // buyer confirms delivery (or 2 days pass after the farmer marks it
+    // delivered without a complaint); then the team pays the farmer and
+    // records it here. An open dispute on the order pauses the payout.
+    paidAt: Date,            // payment provider confirmed the buyer's payment
+    deliveredAt: Date,       // farmer marked it delivered
+    buyerConfirmedAt: Date,  // buyer confirmed they received it
+    payoutPaidAt: Date,      // team sent the money to the farmer
+    payoutRef: String,       // e.g. M-Pesa transaction code of the payout
+    payoutNote: String,
+    refundedAt: Date,        // team refunded the buyer instead
   },
   { timestamps: true, toJSON },
 );
@@ -502,6 +514,30 @@ const disputeSchema = new Schema(
   { timestamps: true, toJSON },
 );
 export const disputes = model("Dispute", disputeSchema);
+
+// ─── Seller verification requests ───
+// A farmer asks to be verified from My Account. Only the last 4 digits of
+// their ID number are kept, so a data leak can't expose full ID numbers.
+const verificationRequestSchema = new Schema(
+  {
+    id: { type: Number, unique: true, index: true },
+    userId: { type: Number, required: true, index: true },
+    fullName: { type: String, required: true },
+    county: { type: String, required: true },
+    area: String,                       // ward / village
+    idLast4: { type: String, required: true },
+    farmPhoto: { type: String, required: true }, // compressed data URL
+    farmDescription: String,            // what they grow, farm size
+    referenceName: { type: String, required: true },
+    referenceRole: { type: String, required: true }, // chief, co-op, extension officer...
+    referencePhone: { type: String, required: true },
+    status: { type: String, enum: ["pending", "approved", "rejected"], default: "pending" },
+    adminNote: String,                  // shown to the farmer if rejected
+    reviewedAt: Date,
+  },
+  { timestamps: true, toJSON },
+);
+export const verificationRequests = model("VerificationRequest", verificationRequestSchema);
 
 // ─── Types used across the API ───
 export interface User {

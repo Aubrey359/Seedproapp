@@ -2088,3 +2088,25 @@ html[data-theme="dark"] .seller-new { background:rgba(255,255,255,.08); color:#c
 .sell-signin-note { display:flex; gap:10px; align-items:flex-start; background:#E3F4EA; color:#11683C; border-radius:12px; padding:12px 14px; font-size:13px; line-height:1.45; margin-bottom:14px; }
 .sell-signin-note .ic { width:18px; height:18px; flex-shrink:0; margin-top:1px; }
 html[data-theme="dark"] .sell-signin-note { background:rgba(111,240,174,.12); color:#cdeedd; }
+
+/* ── Payment hold on order cards ── */
+.order-hold-line { display:flex; gap:8px; align-items:flex-start; margin-top:10px; padding:10px 12px; border-radius:10px; background:#EEF6F1; color:#1E5A3A; font-size:12.5px; line-height:1.45; }
+.order-hold-line .ic { width:15px; height:15px; flex-shrink:0; margin-top:1px; }
+html[data-theme="dark"] .order-hold-line { background:rgba(111,240,174,.10); color:#cdeedd; }
+.order-buyer-btns { display:flex; gap:8px; flex-wrap:wrap; margin-top:10px; }
+.order-problem-btn { height:34px; padding:0 14px; border-radius:100px; border:1px solid var(--grey-border); background:transparent; color:var(--grey-text); font-weight:800; font-size:12px; cursor:pointer; display:inline-flex; align-items:center; gap:5px; font-family:'Nunito',sans-serif; }
+.order-problem-btn:hover { color:#C0392B; border-color:#C0392B; }
+.order-problem-btn .ic { width:13px; height:13px; }
+
+/* ── Seller verification card (My Account) ── */
+.verify-status { display:flex; gap:10px; align-items:flex-start; border-radius:12px; padding:12px 14px; font-size:13px; line-height:1.45; margin-bottom:12px; }
+.verify-status .ic { width:18px; height:18px; flex-shrink:0; margin-top:1px; }
+.verify-ok { background:#E3F4EA; color:#11683C; }
+.verify-wait { background:#FFF6E0; color:#7A5A00; }
+.verify-no { background:#FBEAEA; color:#9B2C2C; }
+html[data-theme="dark"] .verify-ok { background:rgba(111,240,174,.12); color:#cdeedd; }
+html[data-theme="dark"] .verify-wait { background:rgba(245,185,66,.12); color:#f3dfae; }
+html[data-theme="dark"] .verify-no { background:rgba(231,76,60,.14); color:#f5c6c0; }
+.verify-form .auth-field { margin-bottom:12px; }
+.verify-form input[type=file] { height:auto; padding:8px; }
+.verify-ref-title { font-family:'Nunito',sans-serif; font-weight:900; font-size:13.5px; margin:16px 0 8px; }

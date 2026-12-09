@@ -886,6 +886,7 @@ function openPaymentModal() {
         '<button class="pay-method-btn" onclick="selectPayMethod(\'pesapal\')"><img class="pay-logo-icon pesapal" src="/images/pesapal-logo.png" alt="Pesapal"><span>Pesapal</span></button>',
       '</div>',
       '<div id="payDetail"></div>',
+      '<div class="order-hold-line"><svg class=ic aria-hidden=true><use href=#i-shield-check></use></svg> Shamba Sokoni holds your payment and only pays the farmer after you confirm you received your order. <a href="/safety.html" target="_blank" rel="noopener" style="color:inherit">Learn more</a></div>',
     '</div>'
   ].join('');
   document.body.appendChild(modal);
@@ -1737,6 +1738,31 @@ function orderCardHTML(o) {
         ? '<span class="order-reviewed-tag">✓ Reviewed</span>'
         : '<button class="order-rate-btn" data-order-id="' + o.id + '" data-reviewee-id="' + o.counterpartyId + '" data-reviewee-name="' + escChat(o.counterpartyName) + '" onclick="openRatingModal(this)"><svg class=ic aria-hidden=true><use href=#i-star></use></svg> Rate ' + (o.role === 'farmer' ? 'Buyer' : 'Farmer') + '</button>')
     : '';
+  // Payment hold: buyers pay Shamba Sokoni; the farmer is paid once the
+  // buyer confirms delivery (or 2 days after delivery with no complaint).
+  var holdLine = '', buyerBtns = '';
+  if (o.paid) {
+    var ps = o.payoutState;
+    if (o.role === 'buyer') {
+      holdLine = ps === 'refunded' ? 'Refunded to you.'
+        : ps === 'paid_out' ? 'Complete. The farmer has been paid.'
+        : ps === 'paused' ? 'We\'re looking into the problem you reported. The farmer won\'t be paid until it\'s sorted.'
+        : o.buyerConfirmed ? 'Thanks for confirming. We\'ll now pay the farmer.'
+        : 'Your payment is held safely by Shamba Sokoni. The farmer is paid after you confirm you received your order.';
+      if (!o.buyerConfirmed && ps !== 'paid_out' && ps !== 'refunded' && o.status !== 'pending' && o.status !== 'cancelled') {
+        buyerBtns += '<button class="order-action-btn" onclick="confirmOrderReceived(' + o.id + ')"><svg class=ic aria-hidden=true><use href=#i-circle-check></use></svg> I received it</button>';
+      }
+      if (!o.hasOpenProblem && ps !== 'paid_out' && ps !== 'refunded') {
+        buyerBtns += '<button class="order-problem-btn" onclick="reportOrderProblem(' + o.id + ')"><svg class=ic aria-hidden=true><use href=#i-flag></use></svg> Report a problem</button>';
+      }
+    } else {
+      holdLine = ps === 'refunded' ? 'This order was refunded to the buyer.'
+        : ps === 'paid_out' ? 'Paid to you' + (o.payoutRef ? ' (ref ' + escChat(o.payoutRef) + ')' : '') + '.'
+        : ps === 'paused' ? 'The buyer reported a problem. Our team will contact you; payment is on hold until it\'s sorted.'
+        : ps === 'due' ? 'Delivery confirmed. Shamba Sokoni will send your payment to your M-Pesa shortly.'
+        : 'The buyer has paid. Shamba Sokoni holds the money and pays you once the buyer confirms delivery.';
+    }
+  }
   return '<div class="order-card">' +
     '<div class="order-card-top">' +
       '<div class="order-crop"><span class="order-crop-emoji">' + meta.emoji + '</span>' +
@@ -1750,8 +1776,43 @@ function orderCardHTML(o) {
       '<div class="order-total">KSh ' + o.totalAmount.toLocaleString() + '</div>' +
       actionBtn +
     '</div>' +
+    (holdLine ? '<div class="order-hold-line"><svg class=ic aria-hidden=true><use href=#i-shield-check></use></svg> ' + holdLine + '</div>' : '') +
+    (buyerBtns ? '<div class="order-buyer-btns">' + buyerBtns + '</div>' : '') +
     (rateBtn ? '<div class="order-rate-row">' + rateBtn + '</div>' : '') +
   '</div>';
+}
+
+function confirmOrderReceived(orderId) {
+  if (!confirm('Confirm you received this order in good condition? The farmer will then be paid.')) return;
+  fetch('/api/trpc/market.confirmReceived', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ json: { orderId: orderId } })
+  })
+  .then(function(r){ return r.json(); })
+  .then(function(d){
+    if (d.error) throw new Error(trpcErrorMessage(d.error) || 'Could not confirm');
+    showToast('Thanks! The farmer will now be paid', 'success');
+    renderOrdersPage();
+  })
+  .catch(function(err){ showToast(err.message || 'Could not confirm', 'error'); });
+}
+
+function reportOrderProblem(orderId) {
+  var details = prompt('What went wrong with this order? (e.g. not delivered, spoiled, wrong quantity)\n\nThe farmer won\'t be paid until our team has looked into it.');
+  if (details === null) return;
+  details = details.trim();
+  if (details.length < 5) { showToast('Please describe the problem', 'warn'); return; }
+  fetch('/api/trpc/market.reportOrderProblem', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ json: { orderId: orderId, details: details } })
+  })
+  .then(function(r){ return r.json(); })
+  .then(function(d){
+    if (d.error) throw new Error(trpcErrorMessage(d.error) || 'Could not send your report');
+    showToast('Reported. Our team will contact you', 'success');
+    renderOrdersPage();
+  })
+  .catch(function(err){ showToast(err.message || 'Could not send your report', 'error'); });
 }
 
 function showOrdersGate() {
@@ -1988,6 +2049,7 @@ function renderAccountPage() {
   var waEl = document.getElementById('acctWhatsapp');
   if (waEl && document.activeElement !== waEl) waEl.value = CURRENT_USER.phone || '';
   if (locEl) locEl.textContent = CURRENT_USER.location || '—';
+  renderVerificationCard();
   var adminLink = document.getElementById('acctAdminLink');
   if (adminLink) adminLink.style.display = CURRENT_USER.isAdmin ? '' : 'none';
 
@@ -3029,4 +3091,104 @@ function submitReportListing() {
   })
   .catch(function(err){ showToast(err.message || 'Could not send report', 'error'); })
   .then(function(){ btn.disabled = false; btn.textContent = 'Send report'; });
+}
+
+
+/* ── Seller verification (My Account) ──
+   Farmers send their details once; the team checks them (calls the farmer
+   and their reference) and approves in the admin panel. Only the last 4
+   digits of the ID number are stored. */
+var VERIFY_PHOTO = null;
+function renderVerificationCard() {
+  var body = document.getElementById('acctVerifyBody');
+  if (!body || !CURRENT_USER) return;
+  if (CURRENT_USER.verified) {
+    body.innerHTML = '<div class="verify-status verify-ok"><svg class=ic aria-hidden=true><use href=#i-badge-check></use></svg><div><b>You\'re a verified seller.</b> Your listings go live straight away and show the Verified seller label.</div></div>';
+    return;
+  }
+  fetch('/api/trpc/verification.myStatus')
+    .then(function(r){ return r.json(); })
+    .then(function(d){
+      var st = (d.result && d.result.data && d.result.data.json) || { state: 'none' };
+      if (st.state === 'verified' || st.state === 'approved') {
+        body.innerHTML = '<div class="verify-status verify-ok"><svg class=ic aria-hidden=true><use href=#i-badge-check></use></svg><div><b>You\'re a verified seller.</b></div></div>';
+      } else if (st.state === 'pending') {
+        body.innerHTML = '<div class="verify-status verify-wait"><svg class=ic aria-hidden=true><use href=#i-timer></use></svg><div><b>Request received.</b> Our team will call you and your reference to confirm your details. Once approved, your listings go live straight away.</div></div>';
+      } else {
+        body.innerHTML = (st.state === 'rejected'
+            ? '<div class="verify-status verify-no"><svg class=ic aria-hidden=true><use href=#i-circle-x></use></svg><div><b>Your last request wasn\'t approved.</b>' + (st.adminNote ? ' Reason: ' + escChat(st.adminNote) : '') + ' You can fix it and send it again below.</div></div>'
+            : '<p class="acct-wa-hint" style="margin:0 0 12px">Get the <b>Verified seller</b> label: buyers trust it, your listings appear first in the shop, and they go live without waiting for review.</p>') +
+          verificationFormHTML();
+        var county = document.getElementById('vCounty'), src = document.getElementById('fLocation');
+        if (county && src) county.innerHTML = src.innerHTML;
+        var nm = document.getElementById('vFullName');
+        if (nm && CURRENT_USER.name) nm.value = CURRENT_USER.name;
+        if (county && CURRENT_USER.location) county.value = CURRENT_USER.location;
+      }
+    })
+    .catch(function(){ body.innerHTML = '<p class="acct-wa-hint">Couldn\'t load your verification status right now.</p>'; });
+}
+function verificationFormHTML() {
+  return '<div class="verify-form">' +
+    '<div class="auth-field"><label>Full name (as on your ID)</label><input id="vFullName" maxlength="80" /></div>' +
+    '<div class="auth-field"><label>National ID number</label><input id="vIdNumber" inputmode="numeric" maxlength="10" placeholder="e.g. 12345678" />' +
+      '<small class="acct-wa-hint">We only keep the last 4 digits. We may ask to see your ID when we call.</small></div>' +
+    '<div class="auth-field"><label>County</label><select id="vCounty"></select></div>' +
+    '<div class="auth-field"><label>Ward or village</label><input id="vArea" maxlength="80" placeholder="e.g. Kabati" /></div>' +
+    '<div class="auth-field"><label>Photo of your farm or produce</label>' +
+      '<input type="file" accept="image/*" id="vPhotoInput" onchange="handleVerifyPhoto(this)" />' +
+      '<img id="vPhotoPreview" alt="" style="display:none;margin-top:8px;max-width:180px;border-radius:10px" /></div>' +
+    '<div class="auth-field"><label>What do you grow? <span style="font-weight:400">(optional)</span></label><input id="vFarmDesc" maxlength="400" placeholder="e.g. 2 acres of tomatoes and kale" /></div>' +
+    '<div class="verify-ref-title">Someone who can vouch for you</div>' +
+    '<div class="auth-field"><label>Their name</label><input id="vRefName" maxlength="80" /></div>' +
+    '<div class="auth-field"><label>Who they are</label><select id="vRefRole">' +
+      '<option>Chief or assistant chief</option><option>Co-op or farmer group official</option>' +
+      '<option>Agricultural extension officer</option><option>Other community leader</option></select></div>' +
+    '<div class="auth-field"><label>Their phone number</label><input type="tel" id="vRefPhone" placeholder="e.g. 0712 345 678" /></div>' +
+    '<button class="btn-primary" id="vSubmitBtn" style="width:100%;height:46px;justify-content:center" onclick="submitVerification()"><svg class=ic aria-hidden=true><use href=#i-badge-check></use></svg> Send for verification</button>' +
+  '</div>';
+}
+function handleVerifyPhoto(input) {
+  var file = input.files && input.files[0];
+  if (!file) return;
+  var reader = new FileReader();
+  reader.onload = function(ev) {
+    compressImage(ev.target.result, 1000, 0.7).then(function(c) {
+      VERIFY_PHOTO = c;
+      var img = document.getElementById('vPhotoPreview');
+      if (img) { img.src = c; img.style.display = ''; }
+    });
+  };
+  reader.readAsDataURL(file);
+}
+function submitVerification() {
+  var v = function(id){ return ((document.getElementById(id) || {}).value || '').trim(); };
+  var idNum = v('vIdNumber').replace(/\s+/g, '');
+  if (v('vFullName').length < 3) return showToast('Enter your full name', 'warn');
+  if (!/^\d{6,10}$/.test(idNum)) return showToast('Enter your ID number (digits only)', 'warn');
+  if (!v('vCounty')) return showToast('Choose your county', 'warn');
+  if (!VERIFY_PHOTO) return showToast('Add a photo of your farm or produce', 'warn');
+  if (v('vRefName').length < 3) return showToast('Enter the name of someone who can vouch for you', 'warn');
+  if (!v('vRefPhone')) return showToast('Enter your reference\'s phone number', 'warn');
+  var btn = document.getElementById('vSubmitBtn');
+  btn.disabled = true; btn.textContent = 'Sending…';
+  fetch('/api/trpc/verification.submit', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ json: {
+      fullName: v('vFullName'), idNumber: idNum, county: v('vCounty'), area: v('vArea') || undefined,
+      farmPhoto: VERIFY_PHOTO, farmDescription: v('vFarmDesc') || undefined,
+      referenceName: v('vRefName'), referenceRole: v('vRefRole'), referencePhone: v('vRefPhone')
+    } })
+  })
+  .then(function(r){ return r.json(); })
+  .then(function(d){
+    if (d.error) throw new Error(trpcErrorMessage(d.error) || 'Could not send your request');
+    VERIFY_PHOTO = null;
+    showToast('Request sent — we\'ll be in touch', 'success');
+    renderVerificationCard();
+  })
+  .catch(function(err){
+    showToast(err.message || 'Could not send your request', 'error');
+    btn.disabled = false; btn.textContent = 'Send for verification';
+  });
 }

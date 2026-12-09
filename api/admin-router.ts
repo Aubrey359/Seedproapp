@@ -20,12 +20,14 @@ import {
   spraySchedules,
   announcements,
   farmerPosts,
+  verificationRequests,
   nextSeq,
   omitMongo,
 } from "@db/schema";
 import { checkAndFirePriceAlerts } from "./prices-router";
 import { activatePendingListingsOf } from "./lib/listing-review";
 import { alertBuyersOfListing } from "./whatsapp/notify";
+import { payoutState, openDisputeOrderIds } from "./lib/payouts";
 
 const SETTINGS_FIELDS = [
   "heroHeadline", "heroSubtext", "whatsappNumber",
@@ -125,7 +127,7 @@ admin.get(
       activeListings, totalListings,
       pendingOrders, totalOrders,
       paidAgg, pendingPayments,
-      msgCount, convoUsers, openDisputes, pendingListings,
+      msgCount, convoUsers, openDisputes, pendingListings, pendingVerifications,
     ] = await Promise.all([
       users.countDocuments({ userType: "farmer" }),
       users.countDocuments({ userType: "buyer" }),
@@ -143,6 +145,7 @@ admin.get(
       advisoryMessages.distinct("userId"),
       disputes.countDocuments({ status: "open" }),
       listings.countDocuments({ status: "pending" }),
+      verificationRequests.countDocuments({ status: "pending" }),
     ]);
     return c.json({
       dbConnected: true,
@@ -157,6 +160,7 @@ admin.get(
         conversations: convoUsers.length,
         openDisputes,
         pendingListings,
+        pendingVerifications,
       },
     });
   }),
@@ -267,7 +271,9 @@ admin.post(
   "/orders/status",
   guard(async (c) => {
     const { id, status } = await c.req.json();
-    await orders.updateOne({ id: Number(id) }, { $set: { status } });
+    const set: Record<string, unknown> = { status };
+    if (status === "delivered") set.deliveredAt = new Date();
+    await orders.updateOne({ id: Number(id) }, { $set: set });
     return c.json({ dbConnected: true, ok: true });
   }),
 );
@@ -331,6 +337,135 @@ admin.post(
       if (body[f] != null) set[f] = String(body[f]).trim();
     }
     await siteSettings.updateOne({ key: "main" }, { $set: set }, { upsert: true });
+    return c.json({ dbConnected: true, ok: true });
+  }),
+);
+
+// ── Seller verification requests ─────────────────────────────
+admin.get(
+  "/verifications",
+  guard(async (c) => {
+    const [pending, recent] = await Promise.all([
+      verificationRequests.find({ status: "pending" }).sort({ id: 1 }).lean(),
+      verificationRequests.find({ status: { $ne: "pending" } }).sort({ reviewedAt: -1 }).limit(100).lean(),
+    ]);
+    const rows: any[] = omitMongo([...pending, ...recent]);
+    const ids = [...new Set(rows.map((r) => r.userId))];
+    const people: any[] = await users.find({ id: { $in: ids } }).lean();
+    const byId = new Map(people.map((p) => [p.id, p]));
+    const counts: any[] = await listings.aggregate([
+      { $match: { farmerId: { $in: ids } } },
+      { $group: { _id: "$farmerId", total: { $sum: 1 }, waiting: { $sum: { $cond: [{ $eq: ["$status", "pending"] }, 1, 0] } } } },
+    ]);
+    const countBy = new Map(counts.map((x) => [x._id, x]));
+    return c.json({
+      dbConnected: true,
+      requests: rows.map((r) => {
+        const u: any = byId.get(r.userId) || {};
+        const n: any = countBy.get(r.userId) || {};
+        return {
+          ...r,
+          accountName: u.name ?? null, email: u.email ?? null, phone: u.phone ?? null,
+          verified: !!u.verified, joined: u.createdAt ?? null,
+          listingsTotal: n.total ?? 0, listingsWaiting: n.waiting ?? 0,
+        };
+      }),
+    });
+  }),
+);
+
+admin.post(
+  "/verifications/review",
+  guard(async (c) => {
+    const { id, decision, note } = await c.req.json();
+    if (decision !== "approved" && decision !== "rejected") return c.json({ error: "decision must be approved or rejected" }, 400);
+    const r: any = await verificationRequests.findOne({ id: Number(id) }).lean();
+    if (!r) return c.json({ error: "Request not found" }, 404);
+    await verificationRequests.updateOne(
+      { id: r.id },
+      { $set: { status: decision, adminNote: String(note || "").trim().slice(0, 300) || undefined, reviewedAt: new Date() } },
+    );
+    let published = 0;
+    if (decision === "approved") {
+      await users.updateOne({ id: r.userId }, { $set: { verified: true } });
+      published = await activatePendingListingsOf(r.userId);
+    }
+    return c.json({ dbConnected: true, ok: true, published });
+  }),
+);
+
+// ── Farmer payouts (payment hold) ────────────────────────────
+// Every paid order, with where its money is: held (waiting for delivery),
+// due (buyer confirmed, or 2 days after delivery with no complaint),
+// paused (open dispute), paid out, or refunded.
+admin.get(
+  "/payouts",
+  guard(async (c) => {
+    const rows: any[] = await orders.find({ paidAt: { $ne: null } }).sort({ paidAt: -1 }).limit(500).lean();
+    const disputed = await openDisputeOrderIds(rows.map((r) => r.id));
+    const peopleIds = [...new Set(rows.flatMap((r) => [r.farmerId, r.buyerId]))];
+    const listingIds = [...new Set(rows.map((r) => r.listingId))];
+    const [people, ls] = await Promise.all([
+      users.find({ id: { $in: peopleIds } }).lean(),
+      listings.find({ id: { $in: listingIds } }, { id: 1, cropName: 1 }).lean(),
+    ]);
+    const pBy = new Map((people as any[]).map((p) => [p.id, p]));
+    const lBy = new Map((ls as any[]).map((l) => [l.id, l]));
+    return c.json({
+      dbConnected: true,
+      orders: rows.map((o) => {
+        const f: any = pBy.get(o.farmerId) || {};
+        const b: any = pBy.get(o.buyerId) || {};
+        return {
+          id: o.id, totalAmount: o.totalAmount, quantity: o.quantity, status: o.status,
+          cropName: (lBy.get(o.listingId) as any)?.cropName ?? "Produce",
+          farmerId: o.farmerId, farmerName: f.name ?? null, farmerPhone: f.phone ?? null,
+          buyerName: b.name ?? null, buyerPhone: b.phone ?? null,
+          paidAt: o.paidAt, deliveredAt: o.deliveredAt ?? null, buyerConfirmedAt: o.buyerConfirmedAt ?? null,
+          payoutPaidAt: o.payoutPaidAt ?? null, payoutRef: o.payoutRef ?? null, payoutNote: o.payoutNote ?? null,
+          refundedAt: o.refundedAt ?? null,
+          state: payoutState(o, disputed),
+        };
+      }),
+    });
+  }),
+);
+
+admin.post(
+  "/payouts/mark-paid",
+  guard(async (c) => {
+    const { orderIds, ref, note } = await c.req.json();
+    const ids = (Array.isArray(orderIds) ? orderIds : []).map(Number).filter(Boolean);
+    if (!ids.length) return c.json({ error: "No orders given" }, 400);
+    if (!String(ref || "").trim()) return c.json({ error: "Enter the M-Pesa code (or other reference) of the payment to the farmer" }, 400);
+    const rows: any[] = await orders.find({ id: { $in: ids } }).lean();
+    const disputed = await openDisputeOrderIds(ids);
+    const bad = rows.filter((o) => !["due", "held"].includes(payoutState(o, disputed)));
+    if (bad.length || rows.length !== ids.length) {
+      return c.json({ error: "Some orders can't be paid out (not paid by the buyer, under dispute, refunded or already paid out): #" + bad.map((o) => o.id).join(", #") }, 400);
+    }
+    await orders.updateMany(
+      { id: { $in: ids } },
+      { $set: { payoutPaidAt: new Date(), payoutRef: String(ref).trim().slice(0, 60), payoutNote: String(note || "").trim().slice(0, 300) || undefined } },
+    );
+    return c.json({ dbConnected: true, ok: true });
+  }),
+);
+
+admin.post(
+  "/payouts/refund",
+  guard(async (c) => {
+    const { orderId, ref, note } = await c.req.json();
+    const o: any = await orders.findOne({ id: Number(orderId) }).lean();
+    if (!o) return c.json({ error: "Order not found" }, 404);
+    if (o.payoutPaidAt) return c.json({ error: "The farmer has already been paid for this order" }, 400);
+    if (!o.paidAt) return c.json({ error: "This order was never paid" }, 400);
+    await orders.updateOne(
+      { id: o.id },
+      { $set: { refundedAt: new Date(), status: "cancelled", payoutRef: String(ref || "").trim().slice(0, 60) || undefined, payoutNote: String(note || "").trim().slice(0, 300) || undefined } },
+    );
+    // Close any open dispute on the order: it has been settled by the refund.
+    await disputes.updateMany({ orderId: o.id, status: "open" }, { $set: { status: "resolved", resolution: "Buyer refunded" } });
     return c.json({ dbConnected: true, ok: true });
   }),
 );

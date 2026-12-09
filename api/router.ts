@@ -10,6 +10,7 @@ import { pesapalRouter } from "./pesapal-router";
 import { plantingRouter } from "./planting-router";
 import { announcementsRouter } from "./announcements-router";
 import { farmerPostsRouter } from "./farmer-posts-router";
+import { verificationRouter } from "./verification-router";
 import { createRouter, publicQuery } from "./middleware";
 
 export const appRouter = createRouter({
@@ -26,6 +27,7 @@ export const appRouter = createRouter({
   planting:      plantingRouter,
   announcements: announcementsRouter,
   farmerPosts:   farmerPostsRouter,
+  verification:  verificationRouter,
 });
 
 export type AppRouter = typeof appRouter;

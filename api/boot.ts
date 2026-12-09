@@ -86,7 +86,7 @@ app.post("/api/mpesa/callback", async (c) => {
 
       // Mark associated orders as confirmed
       if (payment?.orderIds?.length) {
-        await orders.updateMany({ id: { $in: payment.orderIds } }, { $set: { status: "confirmed" } });
+        await orders.updateMany({ id: { $in: payment.orderIds } }, { $set: { status: "confirmed", paidAt: new Date() } });
       }
 
       // Activate Premium — 30 days from now, regardless of any time left on
@@ -169,7 +169,7 @@ app.get("/api/paypal/return", async (c) => {
     if (payment.orderIds?.length) {
       await orders.updateMany(
         { id: { $in: payment.orderIds } },
-        { $set: { status: completed ? "confirmed" : "cancelled" } },
+        { $set: completed ? { status: "confirmed", paidAt: new Date() } : { status: "cancelled" } },
       );
     }
     return c.redirect(`/?pay=${completed ? "success" : "failed"}&provider=paypal`, 302);
@@ -223,7 +223,7 @@ app.get("/api/pesapal/return", async (c) => {
     if (payment?.orderIds?.length && (completed || failed)) {
       await orders.updateMany(
         { id: { $in: payment.orderIds } },
-        { $set: { status: completed ? "confirmed" : "cancelled" } },
+        { $set: completed ? { status: "confirmed", paidAt: new Date() } : { status: "cancelled" } },
       );
     }
     return c.redirect(`/?pay=${completed ? "success" : failed ? "failed" : "pending"}&provider=pesapal`, 302);
@@ -258,7 +258,7 @@ app.get("/api/pesapal/ipn", async (c) => {
     if (payment?.orderIds?.length && (completed || failed)) {
       await orders.updateMany(
         { id: { $in: payment.orderIds } },
-        { $set: { status: completed ? "confirmed" : "cancelled" } },
+        { $set: completed ? { status: "confirmed", paidAt: new Date() } : { status: "cancelled" } },
       );
     }
     return c.json({ ok: true });

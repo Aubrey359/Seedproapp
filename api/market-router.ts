@@ -6,7 +6,8 @@ import { CURRENCY } from "@contracts/kenya";
 import { normalizeKenyanPhone, isKenyanMobile } from "./lib/identity";
 import { alertBuyersOfListing } from "./whatsapp/notify";
 import { isPremiumActive } from "./lib/premium";
-import { initialListingStatus, activatePendingListingsOf } from "./lib/listing-review";
+import { initialListingStatus } from "./lib/listing-review";
+import { payoutState, openDisputeOrderIds, maybeAutoVerifyFarmer } from "./lib/payouts";
 import { checkRateLimit } from "./lib/rate-limit";
 
 // Per-user limits so one account can't flood the marketplace.
@@ -16,9 +17,8 @@ function limit(key: string, max: number, windowMs: number, what: string) {
   }
 }
 
-// Farmers earn the green verified-seller badge automatically once they've
-// proven themselves with real completed sales — not just a signup checkbox.
-const VERIFIED_SELLER_ORDER_THRESHOLD = 5;
+// Farmers earn the verified-seller badge automatically once buyers have
+// confirmed enough real deliveries (see lib/payouts.ts).
 
 // Attach farmer info to a listing row (replaces the old SQL leftJoin on users).
 function withFarmer(r: any, f: any, extra: "card" | "detail") {
@@ -431,6 +431,7 @@ export const marketRouter = createRouter({
     const listingMap = new Map(listingRows.map((l: any) => [l.id, l]));
     const userMap = new Map(partyRows.map((u: any) => [u.id, u]));
     const reviewedOrderIds = new Set((myReviews as any[]).map((r) => r.orderId));
+    const disputed = await openDisputeOrderIds(orderIds);
 
     return rows.map((r: any) => {
       const listing: any = listingMap.get(r.listingId);
@@ -452,6 +453,12 @@ export const marketRouter = createRouter({
         counterpartyPhone: counterparty?.phone ?? null,
         hasReviewed: reviewedOrderIds.has(r.id),
         createdAt: r.createdAt,
+        paid: !!r.paidAt,
+        payoutState: payoutState(r, disputed),
+        payoutPaidAt: r.payoutPaidAt ?? null,
+        payoutRef: r.payoutRef ?? null,
+        buyerConfirmed: !!r.buyerConfirmedAt,
+        hasOpenProblem: disputed.has(r.id),
       };
     });
   }),
@@ -469,27 +476,67 @@ export const marketRouter = createRouter({
       if (existing.farmerId !== ctx.user.id) {
         throw new Error("Only the seller can update this order's status");
       }
-
-      const order = await orders.findOneAndUpdate(
-        { id: input.orderId },
-        { $set: { status: input.status } },
-      ).lean();
-
-      if (input.status === "delivered" && order) {
-        const deliveredCount = await orders.countDocuments({
-          farmerId: (order as any).farmerId,
-          status: "delivered",
-        });
-        if (deliveredCount >= VERIFIED_SELLER_ORDER_THRESHOLD) {
-          const res = await users.updateOne(
-            { id: (order as any).farmerId, verified: { $ne: true } },
-            { $set: { verified: true } },
-          );
-          if (res.modifiedCount) await activatePendingListingsOf((order as any).farmerId);
-        }
+      // Money is held for paid orders, so the seller can't cancel or undo
+      // them; the team handles that (and any refund).
+      if (existing.paidAt && (input.status === "cancelled" || input.status === "pending")) {
+        throw new TRPCError({ code: "BAD_REQUEST", message: "This order is paid. Contact Shamba Sokoni to cancel it so the buyer can be refunded." });
+      }
+      if (existing.status === "delivered" || existing.status === "cancelled") {
+        throw new TRPCError({ code: "BAD_REQUEST", message: "This order is already " + existing.status + "." });
       }
 
+      const set: Record<string, unknown> = { status: input.status };
+      if (input.status === "delivered") set.deliveredAt = new Date();
+      await orders.updateOne({ id: input.orderId }, { $set: set });
+
       return { success: true };
+    }),
+
+  // Buyer confirms they received the produce: releases the held payment
+  // so the team can pay the farmer.
+  confirmReceived: authedQuery
+    .input(z.object({ orderId: z.number() }))
+    .mutation(async ({ ctx, input }) => {
+      const o: any = await orders.findOne({ id: input.orderId }).lean();
+      if (!o || o.buyerId !== ctx.user.id) throw new TRPCError({ code: "NOT_FOUND", message: "Order not found" });
+      if (o.status === "cancelled") throw new TRPCError({ code: "BAD_REQUEST", message: "This order was cancelled." });
+      if (o.buyerConfirmedAt) return { success: true };
+      if (o.status === "pending") {
+        throw new TRPCError({ code: "BAD_REQUEST", message: "You can confirm once the seller has accepted and sent your order." });
+      }
+      const now = new Date();
+      await orders.updateOne(
+        { id: o.id },
+        { $set: { buyerConfirmedAt: now, status: "delivered", deliveredAt: o.deliveredAt ?? now } },
+      );
+      await maybeAutoVerifyFarmer(o.farmerId);
+      return { success: true };
+    }),
+
+  // Buyer reports a problem with an order (not delivered, spoiled, wrong
+  // item...). Creates a dispute for the team and pauses the farmer's payout.
+  reportOrderProblem: authedQuery
+    .input(z.object({ orderId: z.number(), details: z.string().min(5, "Tell us what went wrong").max(800) }))
+    .mutation(async ({ ctx, input }) => {
+      limit(`report:${ctx.user.id}`, 5, 60 * 60 * 1000, "reports");
+      const o: any = await orders.findOne({ id: input.orderId }).lean();
+      if (!o || o.buyerId !== ctx.user.id) throw new TRPCError({ code: "NOT_FOUND", message: "Order not found" });
+      if (o.payoutPaidAt) {
+        throw new TRPCError({ code: "BAD_REQUEST", message: "The seller has already been paid for this order. Message us on WhatsApp and we'll help." });
+      }
+      const open = await disputes.findOne({ orderId: o.id, status: "open" }).lean();
+      if (open) return { id: (open as any).id };
+      const id = await nextSeq("disputes");
+      await disputes.create({
+        id,
+        raisedBy: ctx.user.id,
+        orderId: o.id,
+        listingId: o.listingId,
+        source: "web",
+        reason: `Problem with order #${o.id} (KSh ${Number(o.totalAmount).toLocaleString()}): ${input.details.trim()}`,
+        status: "open",
+      });
+      return { id };
     }),
 
   // ─── Farm Analytics (Premium) ───
