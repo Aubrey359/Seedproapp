@@ -486,7 +486,7 @@ function submitFarmerPost() {
   })
     .then(function(r) { return r.json(); })
     .then(function(data) {
-      if (data.error) throw new Error(data.error.message || 'Could not post update');
+      if (data.error) throw new Error(trpcErrorMessage(data.error) || 'Could not post update');
       contentInput.value = '';
       var qtyInput = document.getElementById('postQuantityInput');
       if (qtyInput) qtyInput.value = '';
@@ -716,7 +716,7 @@ function toggleFavoriteBtn(btn) {
   })
   .then(function(r){ return r.json(); })
   .then(function(data) {
-    if (data.error) throw new Error(data.error.message || 'Could not update favorites');
+    if (data.error) throw new Error(trpcErrorMessage(data.error) || 'Could not update favorites');
     showToast(next ? '❤️ Saved to favorites' : '💔 Removed from favorites');
   })
   .catch(function(err) {
@@ -854,7 +854,7 @@ function createOrdersFromCart() {
   })
   .then(function(r){ return r.json(); })
   .then(function(data) {
-    if (data.error) throw new Error(data.error.message || 'Could not create your order');
+    if (data.error) throw new Error(trpcErrorMessage(data.error) || 'Could not create your order');
     return data.result.data.json.orderIds;
   });
 }
@@ -944,7 +944,7 @@ function initiatePaypal() {
   })
   .then(function(r){ return r.json(); })
   .then(function(data) {
-    if (data.error) throw new Error(data.error.message || 'Could not start PayPal checkout');
+    if (data.error) throw new Error(trpcErrorMessage(data.error) || 'Could not start PayPal checkout');
     window.location.href = data.result.data.json.approveUrl;
   })
   .catch(function(err) {
@@ -969,7 +969,7 @@ function initiatePesapal() {
   })
   .then(function(r){ return r.json(); })
   .then(function(data) {
-    if (data.error) throw new Error(data.error.message || 'Could not start Pesapal checkout');
+    if (data.error) throw new Error(trpcErrorMessage(data.error) || 'Could not start Pesapal checkout');
     window.location.href = data.result.data.json.redirectUrl;
   })
   .catch(function(err) {
@@ -1032,7 +1032,7 @@ function initiateMpesa(amount) {
   })
   .then(function(r){ return r.json(); })
   .then(function(data) {
-    if (data.error) throw new Error(data.error.message || 'STK Push failed');
+    if (data.error) throw new Error(trpcErrorMessage(data.error) || 'STK Push failed');
     var result = data.result && data.result.data ? data.result.data : data.result;
     var checkoutId = result.checkoutRequestId;
     showToast('📲 M-Pesa prompt sent! Check your phone.');
@@ -1102,6 +1102,13 @@ var RESEND_COOLDOWN_SECONDS = 25;
 /* Shared 3D-style icon markup for the auth buttons — kept as a constant so
    requestOtpCode()/verifyOtpCode() can restore the icon (not just plain
    text) when they reset button content after a request finishes. */
+// tRPC errors come back wrapped by superjson as { json: { message } }, not
+// { message } — read both so the server's real reason reaches the user.
+function trpcErrorMessage(err) {
+  if (!err) return '';
+  return (err.json && err.json.message) || err.message || '';
+}
+
 // SMS (Africa's Talking) is always offered. WhatsApp is offered only when the
 // server reports a real WhatsApp provider is connected (auth.otpChannels) —
 // otherwise a WhatsApp "send" would never reach anyone.
@@ -1236,7 +1243,7 @@ function requestOtpCode(channel) {
   .then(function(r){ return r.json(); })
   .then(function(data) {
     resetButtons();
-    if (data.error) throw new Error(data.error.message || 'Could not send code');
+    if (data.error) throw new Error(trpcErrorMessage(data.error) || 'Could not send code');
     var res = (data.result && data.result.data && data.result.data.json) || {};
     var used = res.channel === 'whatsapp' ? 'whatsapp' : 'sms';
     _authPhone = phone;
@@ -1269,7 +1276,7 @@ function verifyOtpCode() {
   .then(function(r){ return r.json(); })
   .then(function(data) {
     btn.innerHTML = VERIFY_BTN_HTML; btn.disabled = false;
-    if (data.error) throw new Error(data.error.message || 'Invalid code');
+    if (data.error) throw new Error(trpcErrorMessage(data.error) || 'Invalid code');
     closeAuth();
     checkAuthState();
     showToast('✅ Welcome to Shamba Sokoni!');
@@ -1709,7 +1716,7 @@ function advanceOrderStatus(orderId, newStatus) {
   })
   .then(function(r){ return r.json(); })
   .then(function(data) {
-    if (data.error) throw new Error(data.error.message || 'Could not update order');
+    if (data.error) throw new Error(trpcErrorMessage(data.error) || 'Could not update order');
     showToast('✅ Order updated');
     renderOrdersPage();
   })
@@ -1788,7 +1795,7 @@ function saveFarmSizeInline(plantingId) {
   })
   .then(function(r){ return r.json(); })
   .then(function(data) {
-    if (data.error) throw new Error(data.error.message || 'Could not save farm size');
+    if (data.error) throw new Error(trpcErrorMessage(data.error) || 'Could not save farm size');
     showToast('📏 Farm size saved!');
     renderFarmPage();
   })
@@ -1866,7 +1873,7 @@ function submitPlanting() {
   })
   .then(function(r){ return r.json(); })
   .then(function(data) {
-    if (data.error) throw new Error(data.error.message || 'Could not log this planting');
+    if (data.error) throw new Error(trpcErrorMessage(data.error) || 'Could not log this planting');
     showToast('🌱 Planting logged!');
     document.getElementById('farmCropSelect').value = '';
     document.getElementById('farmPlantLocation').value = '';
@@ -2086,7 +2093,7 @@ function initiatePremiumMpesa() {
   })
   .then(function(r){ return r.json(); })
   .then(function(data) {
-    if (data.error) throw new Error(data.error.message || 'STK Push failed');
+    if (data.error) throw new Error(trpcErrorMessage(data.error) || 'STK Push failed');
     var result = data.result.data.json;
     showToast('📲 M-Pesa prompt sent! Check your phone.');
     pollPremiumStatus(result.checkoutRequestId, 0);
@@ -2162,7 +2169,7 @@ function renderAnalyticsPage() {
   fetch('/api/trpc/market.myAnalytics')
     .then(function(r){ return r.json(); })
     .then(function(data) {
-      if (data.error) throw new Error(data.error.message || 'Could not load analytics');
+      if (data.error) throw new Error(trpcErrorMessage(data.error) || 'Could not load analytics');
       var a = data.result.data.json;
 
       document.getElementById('anStatActive').textContent = a.activeListings;
@@ -2213,7 +2220,7 @@ function loadRecommendation(forceRefresh) {
   fetch('/api/trpc/advisory.getRecommendation?input=' + encodeURIComponent(JSON.stringify({ json: { lang: CHAT_LANG || 'en', refresh: !!forceRefresh } })))
     .then(function(r){ return r.json(); })
     .then(function(data) {
-      if (data.error) throw new Error(data.error.message || 'Could not load your recommendation');
+      if (data.error) throw new Error(trpcErrorMessage(data.error) || 'Could not load your recommendation');
       var r = data.result.data.json;
       content.innerHTML =
         (r.cropsContext ? '<span class="rec-crop-tag">🌾 Based on: ' + escChat(r.cropsContext) + '</span>' : '') +
@@ -2420,7 +2427,7 @@ function afmFinishBoundary() {
   })
   .then(function(r){ return r.json(); })
   .then(function(data) {
-    if (data.error) throw new Error(data.error.message || 'Could not save your farm boundary');
+    if (data.error) throw new Error(trpcErrorMessage(data.error) || 'Could not save your farm boundary');
     var result = data.result.data.json;
     if (CURRENT_USER) { CURRENT_USER.farmBoundary = AFM_POINTS.slice(); CURRENT_USER.farmSizeAcres = result.acres; }
     showToast('🗺️ Farm mapped — ' + result.acres + ' acres');
@@ -2443,7 +2450,7 @@ function saveAccountFarmSize() {
   })
   .then(function(r){ return r.json(); })
   .then(function(data) {
-    if (data.error) throw new Error(data.error.message || 'Could not save farm size');
+    if (data.error) throw new Error(trpcErrorMessage(data.error) || 'Could not save farm size');
     if (CURRENT_USER) CURRENT_USER.farmSizeAcres = size;
     showToast('📏 Farm size saved!');
   })
@@ -2460,7 +2467,7 @@ function advancePlantingStatus(plantingId, status) {
   })
   .then(function(r){ return r.json(); })
   .then(function(data) {
-    if (data.error) throw new Error(data.error.message || 'Could not update this planting');
+    if (data.error) throw new Error(trpcErrorMessage(data.error) || 'Could not update this planting');
     showToast(status === 'harvested' ? '✅ Marked as harvested' : '🗑️ Removed from your active list');
     renderFarmPage();
   })

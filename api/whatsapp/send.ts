@@ -97,6 +97,13 @@ export async function sendWhatsAppOtp(to: string, code: string, text: string): P
 // simulator mode). Note "accepted" isn't "delivered": a network can still drop
 // it afterwards — e.g. Safaricom with a sender ID it hasn't approved.
 export async function sendSms(to: string, text: string): Promise<boolean> {
+  return (await sendSmsDetailed(to, text)).ok;
+}
+
+// Same as sendSms, but also says why Africa's Talking refused a message
+// (its per-recipient status, e.g. "InvalidSenderId", "UserInBlacklist",
+// "InsufficientBalance") so the sign-in screen can show the real reason.
+export async function sendSmsDetailed(to: string, text: string): Promise<{ ok: boolean; reason?: string }> {
   const at = env.africastalking;
   try {
     if (at.username && at.apiKey) {
@@ -121,15 +128,16 @@ export async function sendSms(to: string, text: string): Promise<boolean> {
       const recipient = data?.SMSMessageData?.Recipients?.[0];
       if (!res.ok || !recipient || recipient.status !== "Success") {
         console.error("[sms send error]", JSON.stringify(data ?? { httpStatus: res.status }));
-        return false;
+        const reason = recipient?.status || data?.SMSMessageData?.Message || `HTTP ${res.status}`;
+        return { ok: false, reason: String(reason) };
       }
-      return true;
+      return { ok: true };
     } else {
       console.log(`[sms:simulated → ${to}] ${text}`);
-      return true;
+      return { ok: true };
     }
   } catch (err) {
     console.error("[sms send error]", err);
-    return false;
+    return { ok: false, reason: "network error reaching Africa's Talking" };
   }
 }

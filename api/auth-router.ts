@@ -7,7 +7,7 @@ import { getSessionCookieOptions } from "./lib/cookies";
 import { createRouter, authedQuery, publicQuery } from "./middleware";
 import { otpCodes, users, mpesaPayments, siteSettings, nextSeq } from "@db/schema";
 import { findOrCreateFarmerByPhone } from "./lib/identity";
-import { sendWhatsAppOtp, sendSms, isWhatsAppConfigured } from "./whatsapp/send";
+import { sendWhatsAppOtp, sendSmsDetailed, isWhatsAppConfigured } from "./whatsapp/send";
 import { signSessionToken } from "./kimi/session";
 import { stkPush, normalizePhone as normalizeMpesaPhone } from "./lib/mpesa";
 import { polygonAcres } from "./lib/geo";
@@ -72,8 +72,13 @@ export const authRouter = createRouter({
         { upsert: true },
       );
       const message = `Your Shamba Sokoni verification code is ${code}. It expires in 5 minutes.`;
-      const send = (channel: "sms" | "whatsapp") =>
-        channel === "sms" ? sendSms(phone, message) : sendWhatsAppOtp(phone, code, message);
+      let smsFailReason: string | undefined;
+      const send = async (channel: "sms" | "whatsapp") => {
+        if (channel === "whatsapp") return sendWhatsAppOtp(phone, code, message);
+        const r = await sendSmsDetailed(phone, message);
+        if (!r.ok) smsFailReason = r.reason;
+        return r.ok;
+      };
 
       // Try the channel the user picked; if the provider rejects it (e.g.
       // Africa's Talking refusing a Safaricom number), fall back to the other
@@ -90,7 +95,9 @@ export const authRouter = createRouter({
         await otpCodes.deleteOne({ phone });
         throw new TRPCError({
           code: "INTERNAL_SERVER_ERROR",
-          message: "We couldn't send your code right now. Please check the number and try again in a moment.",
+          message: smsFailReason
+            ? `We couldn't send your code by SMS (${smsFailReason}). Please try again in a moment.`
+            : "We couldn't send your code right now. Please check the number and try again in a moment.",
         });
       }
       return { sent: true, channel, fellBack: channel !== input.channel };
