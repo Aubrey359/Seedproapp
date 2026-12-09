@@ -1,6 +1,7 @@
 // Admin dashboard REST API (separate from the tRPC app).
 // Every route is gated by the x-admin-key header (env.adminKey).
 import { isWhatsAppConfigured } from "./whatsapp/send";
+import { isAdminRequest } from "./lib/admin-auth";
 import { Hono } from "hono";
 import { env } from "./lib/env";
 import { connectDb } from "./lib/db";
@@ -34,9 +35,8 @@ const admin = new Hono();
 
 // ── Auth + DB readiness ──────────────────────────────────────
 admin.use("*", async (c, next) => {
-  const key = c.req.header("x-admin-key") || c.req.query("key");
-  if (!key || key !== env.adminKey) {
-    return c.json({ error: "Unauthorized — invalid admin key" }, 401);
+  if (!(await isAdminRequest(c.req.raw.headers, c.req.query("key")))) {
+    return c.json({ error: "Unauthorized — invalid admin key or not an admin account" }, 401);
   }
   await connectDb();
   await next();

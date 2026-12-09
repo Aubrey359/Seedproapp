@@ -4,6 +4,7 @@ import { env } from "./lib/env";
 import { connectDb } from "./lib/db";
 import { handleMessage } from "./whatsapp/bot";
 import { sendWhatsApp } from "./whatsapp/send";
+import { isAdminRequest } from "./lib/admin-auth";
 
 const wa = new Hono();
 
@@ -62,8 +63,7 @@ wa.post("/webhook", async (c) => {
 // ── Local simulator (admin-key gated) ────────────────────────
 // Test the full conversation without a real WhatsApp number.
 wa.post("/simulate", async (c) => {
-  const key = c.req.header("x-admin-key") || c.req.query("key");
-  if (key !== env.adminKey) return c.json({ error: "Unauthorized" }, 401);
+  if (!(await isAdminRequest(c.req.raw.headers, c.req.query("key")))) return c.json({ error: "Unauthorized" }, 401);
   await connectDb();
   const { phone, text } = await c.req.json().catch(() => ({}));
   const reply = await handleMessage(String(phone || "254700000001"), String(text || ""));

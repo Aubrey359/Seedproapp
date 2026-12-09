@@ -20,7 +20,11 @@
     a{ color:inherit; }
 
     /* Login */
+    [hidden]{ display:none !important; } /* #login and .shell set display themselves, which would otherwise override the hidden attribute */
     #login{ position:fixed; inset:0; background:#0E6B3D; display:flex; align-items:center; justify-content:center; z-index:50; }
+    .login-or{ display:flex; align-items:center; gap:10px; margin:16px 0 12px; color:#8a8f86; font-size:12px; font-weight:700; text-transform:uppercase; letter-spacing:.06em; }
+    .login-or::before, .login-or::after{ content:''; flex:1; height:1px; background:#e5e1d6; }
+    .login-google{ display:flex; justify-content:center; min-height:44px; }
     .login-card{ background:#fff; border-radius:18px; padding:32px 28px; width:340px; box-shadow:0 20px 60px rgba(0,0,0,.3); text-align:center; }
     .login-card img{ width:60px; height:60px; margin-bottom:12px; }
     .login-card h1{ font-size:20px; margin-bottom:4px; }
@@ -106,10 +110,14 @@
     <div class="login-card">
       <img src="/images/admin-icon.svg" alt="" />
       <h1>Shamba Sokoni Admin</h1>
-      <p>Enter your admin key to continue</p>
+      <p>Enter your admin key, or sign in with an admin Google account</p>
       <div class="login-err" id="loginErr"></div>
       <input type="password" id="keyInput" placeholder="Admin key" onkeydown="if(event.key==='Enter')doLogin()" />
       <button onclick="doLogin()">Sign in</button>
+      <div id="adminGoogleWrap" hidden>
+        <div class="login-or"><span>or</span></div>
+        <div id="adminGoogleBtn" class="login-google"></div>
+      </div>
     </div>
   </div>
 
@@ -155,7 +163,9 @@
 
     function api(path, opts){
       opts = opts || {};
-      opts.headers = Object.assign({ 'x-admin-key': KEY, 'Content-Type':'application/json' }, opts.headers||{});
+      // The key header is only sent when there is a key; Google-signed-in
+      // admins are recognised by their session cookie instead.
+      opts.headers = Object.assign(KEY ? { 'x-admin-key': KEY } : {}, { 'Content-Type':'application/json' }, opts.headers||{});
       return fetch('/api/admin'+path, opts).then(function(r){
         if (r.status === 401) { throw { unauth:true }; }
         return r.json();
@@ -191,7 +201,51 @@
         document.getElementById('loginErr').textContent = 'Invalid key. Try again.';
       });
     }
-    function logout(){ localStorage.removeItem('ss_admin_key'); location.reload(); }
+    function logout(){
+      localStorage.removeItem('ss_admin_key');
+      // also end a Google session, if that's how this admin signed in
+      fetch('/api/trpc/auth.logout', { method:'POST', headers:{ 'Content-Type':'application/json' }, body:'{"json":null}' })
+        .catch(function(){}).then(function(){ location.reload(); });
+    }
+    function enterShell(){
+      document.getElementById('login').hidden = true;
+      document.getElementById('shell').hidden = false;
+      nav('overview');
+    }
+
+    // ── Sign in with Google (admins listed in ADMIN_EMAILS) ──
+    function initAdminGoogle(){
+      fetch('/api/trpc/auth.otpChannels').then(function(r){ return r.json(); }).then(function(d){
+        var c = d && d.result && d.result.data && d.result.data.json;
+        if (!c || !c.googleClientId) return;
+        var s = document.createElement('script');
+        s.src = 'https://accounts.google.com/gsi/client'; s.async = true;
+        s.onload = function(){
+          google.accounts.id.initialize({ client_id: c.googleClientId, callback: onAdminGoogle, ux_mode: 'popup' });
+          document.getElementById('adminGoogleWrap').hidden = false;
+          google.accounts.id.renderButton(document.getElementById('adminGoogleBtn'),
+            { type:'standard', theme:'outline', size:'large', shape:'rectangular', text:'continue_with', width: 284 });
+        };
+        document.head.appendChild(s);
+      }).catch(function(){});
+    }
+    function onAdminGoogle(resp){
+      var err = document.getElementById('loginErr');
+      if (!resp || !resp.credential) return;
+      err.textContent = '';
+      fetch('/api/trpc/auth.googleSignIn', { method:'POST', headers:{ 'Content-Type':'application/json' },
+        body: JSON.stringify({ json: { credential: resp.credential } }) })
+      .then(function(r){ return r.json(); })
+      .then(function(d){
+        if (d.error) throw new Error((d.error.json && d.error.json.message) || 'Google sign-in failed');
+        KEY = '';
+        return api('/overview');
+      })
+      .then(enterShell)
+      .catch(function(e){
+        err.textContent = (e && e.unauth) ? "This Google account doesn't have admin access." : ((e && e.message) || 'Google sign-in failed');
+      });
+    }
 
     function nav(sec){
       SECTION = sec;
@@ -712,13 +766,9 @@
     }
 
     // ── Boot ──
-    if (KEY) {
-      api('/overview').then(function(){
-        document.getElementById('login').hidden = true;
-        document.getElementById('shell').hidden = false;
-        nav('overview');
-      }).catch(function(){ /* show login */ });
-    }
+    // With a saved key, or an admin Google session cookie, go straight in.
+    api('/overview').then(enterShell).catch(function(){ /* show login */ });
+    initAdminGoogle();
   </script>
 </body>
 </html>

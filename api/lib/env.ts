@@ -25,6 +25,9 @@ export const env = {
 
   // Admin dashboard access key (set ADMIN_KEY in .env for production)
   adminKey:     optional("ADMIN_KEY") || "shamba-admin-2026",
+  // Emails allowed into the admin panel via "Sign in with Google"
+  // (comma-separated). Kept in the environment, not in the code.
+  adminEmails: (optional("ADMIN_EMAILS") || "").split(",").map((e) => e.trim().toLowerCase()).filter(Boolean),
 
   // Claude API — powers the Uliza Zao chat assistant. Left empty, the
   // chat falls back to the local rule-based responses instead of erroring.

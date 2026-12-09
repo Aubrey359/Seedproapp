@@ -58,6 +58,10 @@ services:
         sync: false
       - key: ADMIN_KEY
         sync: false
+      # Comma-separated Google account emails allowed into /admin.html via
+      # "Sign in with Google" (needs GOOGLE_CLIENT_ID too).
+      - key: ADMIN_EMAILS
+        sync: false
 
       # ── Payments: M-Pesa Daraja ────────────────────────────────
       - key: MPESA_CONSUMER_KEY

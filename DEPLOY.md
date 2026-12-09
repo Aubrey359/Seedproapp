@@ -41,6 +41,7 @@ Set these in the host's environment/secret panel — **not** in a committed file
 | `MONGODB_URI` | `mongodb+srv://USER:PASS@cluster0.85uxmuq.mongodb.net/seedpro?retryWrites=true&w=majority` | App cannot reach the database; seeding fails |
 | `APP_SECRET` | 64 hex chars | Falls back to `seedpro-dev-secret` → **anyone can forge session cookies** |
 | `ADMIN_KEY` | 32 hex chars | Falls back to `shamba-admin-2026` → **public knowledge, admin API open** |
+| `ADMIN_EMAILS` | Comma-separated Google account emails that may open `/admin.html` with "Sign in with Google" (requires `GOOGLE_CLIENT_ID`) | empty — admin key only |
 
 Generate them if you need new ones: `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`.
 These two are already generated in your local `.env`; copy the same values into the host (or rotate deliberately — see §5).
