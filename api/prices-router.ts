@@ -26,9 +26,16 @@ export async function checkAndFirePriceAlerts(cropName: string, wholesalePrice: 
     const price = alert.condition === "above" ? Math.max(wholesalePrice, retailPrice) : Math.min(wholesalePrice, retailPrice);
     sendSms(
       user.phone,
-      `Shamba Sokoni: ${cropName} price ${verb} your target of KSh ${alert.targetPrice} — now KSh ${price}/kg. Check Live Prices in the app.`,
+      `Shamba Sokoni: ${cropName} price ${verb} your target of KSh ${alert.targetPrice} — now KSh ${price}/kg. Check Live Prices on shambasokoni.com.`,
     ).catch(() => {});
   }
+}
+
+// Prices older than this are hidden from the public site rather than shown
+// as if they were current.
+const FRESH_DAYS = 7;
+function freshSince(): string {
+  return new Date(Date.now() - FRESH_DAYS * 86400000).toISOString().split("T")[0];
 }
 
 export const pricesRouter = createRouter({
@@ -40,7 +47,10 @@ export const pricesRouter = createRouter({
       // exact match to today's date would leave the page empty the moment
       // a day goes by without an admin update. Show whatever the most
       // recent priced day for this town actually is instead.
-      const latest: any = await marketPrices.findOne({ town: input.town }).sort({ priceDate: -1 }).lean();
+      const latest: any = await marketPrices
+        .findOne({ town: input.town, priceDate: { $gte: freshSince() } })
+        .sort({ priceDate: -1 })
+        .lean();
       if (!latest) return [];
       return omitMongo(
         await marketPrices
@@ -69,8 +79,13 @@ export const pricesRouter = createRouter({
     }),
 
   getTowns: publicQuery.query(async () => {
-    const towns = await marketPrices.distinct("town");
-    return towns as string[];
+    // Only markets with a price from the last week, busiest first.
+    const rows = await marketPrices.aggregate([
+      { $match: { priceDate: { $gte: freshSince() } } },
+      { $group: { _id: "$town", n: { $sum: 1 } } },
+      { $sort: { n: -1, _id: 1 } },
+    ]);
+    return rows.map((r: any) => r._id as string);
   }),
 
   // ─── Price Alerts ───

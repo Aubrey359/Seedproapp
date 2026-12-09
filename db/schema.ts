@@ -217,6 +217,8 @@ const marketPriceSchema = new Schema(
     trend: { type: String, enum: ["up", "down", "stable"], default: "stable" },
     trendPercent: { type: Number, default: 0 },
     priceDate: { type: String, required: true },
+    // Where the admin got the price, e.g. "Called trader at Wakulima".
+    source: String,
   },
   { timestamps: true, toJSON },
 );

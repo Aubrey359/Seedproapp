@@ -95,7 +95,9 @@ export async function removeDemoData(): Promise<void> {
     ids.length ? listings.deleteMany({ farmerId: { $in: ids } }) : null,
     ids.length ? ratings.deleteMany({ $or: [{ revieweeId: { $in: ids } }, { reviewerId: { $in: ids } }] }) : null,
     ids.length ? farmerPosts.deleteMany({ farmerId: { $in: ids } }) : null,
-    marketPrices.deleteMany({ id: { $lte: DEMO_PRICE_MAX_ID }, $expr: { $eq: ["$createdAt", "$updatedAt"] } }),
+    // Prices added through the admin "Add price" form always carry a source,
+    // so they can never be mistaken for seeded demo rows.
+    marketPrices.deleteMany({ id: { $lte: DEMO_PRICE_MAX_ID }, source: { $exists: false }, $expr: { $eq: ["$createdAt", "$updatedAt"] } }),
   ]);
   const users_ = ids.length ? await users.deleteMany({ id: { $in: ids } }) : null;
   const n = (r: any) => (r ? r.deletedCount : 0);

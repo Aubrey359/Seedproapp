@@ -309,31 +309,87 @@ admin.post(
 );
 
 // ── Market prices ────────────────────────────────────────────
+// Prices are entered by hand from the markets (stored per kg). Each crop +
+// market has one row per day; the trend is always worked out from the
+// previous day's wholesale price for that crop at that market.
+async function computeTrend(cropName: string, town: string, priceDate: string, wholesalePrice: number) {
+  const prev: any = await marketPrices
+    .findOne({ cropName, town, priceDate: { $lt: priceDate } })
+    .sort({ priceDate: -1 })
+    .lean();
+  if (!prev?.wholesalePrice) return { trend: "stable" as const, trendPercent: 0 };
+  const pct = Math.round(((wholesalePrice - prev.wholesalePrice) / prev.wholesalePrice) * 1000) / 10;
+  return { trend: pct > 0 ? ("up" as const) : pct < 0 ? ("down" as const) : ("stable" as const), trendPercent: Math.abs(pct) };
+}
+
 admin.get(
   "/prices",
   guard(async (c) => {
-    const today = new Date().toISOString().split("T")[0];
-    let rows = await marketPrices.find({ priceDate: today }).sort({ town: 1, cropName: 1 }).lean();
-    if (rows.length === 0) rows = await marketPrices.find({}).sort({ createdAt: -1 }).limit(120).lean();
-    return c.json({ dbConnected: true, prices: omitMongo(rows) });
+    const rows = await marketPrices.find({}).sort({ priceDate: -1, town: 1, cropName: 1 }).limit(200).lean();
+    const [cropNames, towns] = await Promise.all([crops.distinct("name"), marketPrices.distinct("town")]);
+    return c.json({ dbConnected: true, prices: omitMongo(rows), crops: cropNames, towns });
+  }),
+);
+
+admin.post(
+  "/prices/add",
+  guard(async (c) => {
+    const body = await c.req.json();
+    const cropName = String(body.cropName || "").trim();
+    const town = String(body.town || "").trim();
+    const wholesalePrice = Number(body.wholesalePrice);
+    const retailPrice = Number(body.retailPrice);
+    const priceDate = /^\d{4}-\d{2}-\d{2}$/.test(String(body.priceDate || ""))
+      ? String(body.priceDate)
+      : new Date().toISOString().split("T")[0];
+    const source = String(body.source || "").trim().slice(0, 120) || "Shamba Sokoni team";
+    if (!cropName || !town) return c.json({ error: "Crop and market are required" }, 400);
+    if (!(wholesalePrice > 0) || !(retailPrice > 0)) return c.json({ error: "Enter wholesale and retail prices above 0" }, 400);
+
+    const crop: any = await crops.findOne({ name: new RegExp(`^${cropName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`, "i") }).lean();
+    const name = crop?.name || cropName;
+    const trend = await computeTrend(name, town, priceDate, wholesalePrice);
+    const set = { cropId: crop?.id ?? 0, cropName: name, town, wholesalePrice, retailPrice, priceDate, source, ...trend };
+
+    const existing: any = await marketPrices.findOne({ cropName: name, town, priceDate }).lean();
+    if (existing) {
+      await marketPrices.updateOne({ id: existing.id }, { $set: set });
+    } else {
+      let id = await nextSeq("market_prices");
+      // ids 1–60 belonged to the old seeded demo prices; never reuse them.
+      while (id <= 60 || (await marketPrices.exists({ id }))) id = await nextSeq("market_prices");
+      await marketPrices.create({ id, ...set });
+    }
+    checkAndFirePriceAlerts(name, wholesalePrice, retailPrice).catch(() => {});
+    return c.json({ dbConnected: true, ok: true, updated: !!existing });
   }),
 );
 
 admin.post(
   "/prices",
   guard(async (c) => {
-    const { id, wholesalePrice, retailPrice, trend, trendPercent } = await c.req.json();
+    const { id, wholesalePrice, retailPrice } = await c.req.json();
+    const row: any = await marketPrices.findOne({ id: Number(id) }).lean();
+    if (!row) return c.json({ error: "Price not found" }, 404);
     const set: any = {};
-    if (wholesalePrice != null) set.wholesalePrice = Number(wholesalePrice);
-    if (retailPrice != null) set.retailPrice = Number(retailPrice);
-    if (trend != null) set.trend = trend;
-    if (trendPercent != null) set.trendPercent = Number(trendPercent);
-    const updated: any = await marketPrices.findOneAndUpdate({ id: Number(id) }, { $set: set }, { new: true }).lean();
+    if (wholesalePrice != null && Number(wholesalePrice) > 0) set.wholesalePrice = Number(wholesalePrice);
+    if (retailPrice != null && Number(retailPrice) > 0) set.retailPrice = Number(retailPrice);
+    Object.assign(set, await computeTrend(row.cropName, row.town, row.priceDate, set.wholesalePrice ?? row.wholesalePrice));
+    const updated: any = await marketPrices.findOneAndUpdate({ id: row.id }, { $set: set }, { new: true }).lean();
     if (updated) {
       // Fire-and-forget, same convention as other notification sends —
       // a slow/failed SMS shouldn't hold up the admin's save.
       checkAndFirePriceAlerts(updated.cropName, updated.wholesalePrice, updated.retailPrice).catch(() => {});
     }
+    return c.json({ dbConnected: true, ok: true });
+  }),
+);
+
+admin.post(
+  "/prices/delete",
+  guard(async (c) => {
+    const { id } = await c.req.json();
+    await marketPrices.deleteOne({ id: Number(id) });
     return c.json({ dbConnected: true, ok: true });
   }),
 );

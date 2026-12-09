@@ -24,7 +24,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&family=Lato:wght@400;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
-  <link rel="stylesheet" href="/site.css?v=20261209" />
+  <link rel="stylesheet" href="/site.css?v=20261209b" />
   <style>
     .page { display: none; }
     .page.active { display: block; }
@@ -213,10 +213,10 @@
     </div>
   </div>
 
-  <!-- LIVE PRICES -->
-  <div class="section">
+  <!-- LIVE PRICES (hidden until there are prices from the last 7 days) -->
+  <div class="section" id="homePricesSection" style="display:none">
     <div class="section-head">
-      <div class="section-title">Live Market Prices</div>
+      <div class="section-title">Live Market Prices <span id="homePricesNote" style="display:block;font-size:12px;font-weight:600;color:var(--grey-text)"></span></div>
       <button class="see-all" onclick="showPage('prices')">Full Chart →</button>
     </div>
     <div class="prices-table">
@@ -854,7 +854,7 @@
 
   <!-- PRICE TABLE -->
   <div class="prices-section">
-    <div class="section-title">Today's Prices (KSh/kg)</div>
+    <div class="section-title">Latest Prices (KSh per kg)</div>
     <div class="price-card">
       <div class="price-card-head">
         <span>Crop</span><span>Wholesale</span><span>Retail</span><span>Trend</span>
@@ -1410,7 +1410,7 @@
 <div id="root"></div>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
-<script src="/site.js?v=20261209" onerror="var s=document.createElement('script');s.src='public/site.js';document.head.appendChild(s)"></script>
+<script src="/site.js?v=20261209b" onerror="var s=document.createElement('script');s.src='public/site.js';document.head.appendChild(s)"></script>
 <script>
 // @ts-nocheck — browser glue. Shared helpers (renderHomeGrid, renderShopGrid, setCat,
 // showToast, updateCart, enterApp, toggleCart, checkout, etc.) are defined globally in

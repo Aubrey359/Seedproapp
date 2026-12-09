@@ -423,20 +423,91 @@
         .then(function(){ toast('✓ Site content saved'); })
         .catch(function(){ toast('Save failed', true); });
     }
+    // Prices are stored per kg. The "Price is for" picker converts a bag or
+    // crate price (how markets quote) into per-kg before saving.
+    var PRICE_UNITS = [
+      { v:1, t:'1 kg' }, { v:90, t:'90 kg bag' }, { v:50, t:'50 kg bag' },
+      { v:0, t:'Other (enter kg)' }
+    ];
     function renderPrices(){
       return api('/prices').then(function(d){
         setDbPill(d.dbConnected);
         if (!d.dbConnected) return setView(dbBanner());
+        var today = new Date().toISOString().split('T')[0];
+        var cropOpts = (d.crops||[]).map(function(c){ return '<option value="'+esc(c)+'">'; }).join('');
+        var townOpts = (d.towns||[]).map(function(t){ return '<option value="'+esc(t)+'">'; }).join('');
+        var unitOpts = PRICE_UNITS.map(function(u){ return '<option value="'+u.v+'">'+u.t+'</option>'; }).join('');
+        var form =
+          '<div style="padding:14px 18px;display:flex;flex-direction:column;gap:12px">'+
+            '<div class="mini">'+
+              '<div class="settings-field"><label>Crop</label><input class="settings-input" id="np_crop" list="np_crops" placeholder="e.g. Tomatoes"><datalist id="np_crops">'+cropOpts+'</datalist></div>'+
+              '<div class="settings-field"><label>Market <span class="hint">town and market, e.g. Nairobi - Wakulima</span></label><input class="settings-input" id="np_town" list="np_towns" placeholder="e.g. Nairobi - Wakulima"><datalist id="np_towns">'+townOpts+'</datalist></div>'+
+            '</div>'+
+            '<div class="mini">'+
+              '<div class="settings-field"><label>Wholesale price (KSh)</label><input class="settings-input" id="np_w" type="number" min="1" step="any" placeholder="e.g. 4500"></div>'+
+              '<div class="settings-field"><label>Retail price (KSh)</label><input class="settings-input" id="np_r" type="number" min="1" step="any" placeholder="e.g. 6000"></div>'+
+            '</div>'+
+            '<div class="mini">'+
+              '<div class="settings-field"><label>Price is for</label><select class="settings-input" id="np_unit" onchange="document.getElementById(\'np_kgwrap\').style.display=this.value===\'0\'?\'\':\'none\';npPreview()">'+unitOpts+'</select></div>'+
+              '<div class="settings-field" id="np_kgwrap" style="display:none"><label>How many kg?</label><input class="settings-input" id="np_kg" type="number" min="0.1" step="any" placeholder="e.g. 64 for a crate" oninput="npPreview()"></div>'+
+              '<div class="settings-field"><label>Date</label><input class="settings-input" id="np_date" type="date" value="'+today+'" max="'+today+'"></div>'+
+            '</div>'+
+            '<div class="settings-field"><label>Source <span class="hint">optional, e.g. "Called trader at Wakulima" or "KAMIS"</span></label><input class="settings-input" id="np_source" maxlength="120"></div>'+
+            '<div class="muted" id="np_preview" style="font-size:12px"></div>'+
+            '<div><button class="act green" style="padding:9px 16px;font-size:13px" onclick="addPrice()">Add price</button>'+
+            ' <span class="muted" style="font-size:12px">Adding the same crop, market and date again replaces it. The trend is worked out from the previous price.</span></div>'+
+          '</div>';
         var rows = (d.prices||[]).map(function(p){
-          return '<tr><td><b>'+esc(p.cropName)+'</b></td><td>'+esc(p.town)+'</td>'+
+          return '<tr><td>'+esc(p.priceDate)+'</td><td><b>'+esc(p.cropName)+'</b></td><td>'+esc(p.town)+'</td>'+
             '<td><input class="cell-input" id="w'+p.id+'" value="'+p.wholesalePrice+'"></td>'+
             '<td><input class="cell-input" id="r'+p.id+'" value="'+p.retailPrice+'"></td>'+
             '<td>'+statusTag(p.trend)+' '+(p.trendPercent||0)+'%</td>'+
-            '<td><button class="act green" onclick="savePrice('+p.id+')">Save</button></td></tr>';
+            '<td class="muted">'+esc(p.source||'')+'</td>'+
+            '<td><button class="act green" onclick="savePrice('+p.id+')">Save</button> '+
+            '<button class="act line" onclick="deletePrice('+p.id+')">Delete</button></td></tr>';
         }).join('');
-        setView(panel("Today's market prices ("+(d.prices||[]).length+')',
-          table(['Crop','Town','Wholesale','Retail','Trend','Action'], rows, 6)));
+        setView(
+          panel('Add a market price <span class="muted" style="font-weight:600;font-size:12px">— shown on Live Prices for 7 days</span>', form, false)+
+          panel('Recent prices, KSh per kg ('+(d.prices||[]).length+')',
+            table(['Date','Crop','Market','Wholesale','Retail','Trend','Source','Action'], rows, 8)));
+        ['np_w','np_r'].forEach(function(id){ document.getElementById(id).addEventListener('input', npPreview); });
       });
+    }
+    function npKg(){
+      var u = Number(document.getElementById('np_unit').value);
+      return u > 0 ? u : Number(document.getElementById('np_kg').value);
+    }
+    function npPreview(){
+      var kg = npKg(), w = Number(document.getElementById('np_w').value), r = Number(document.getElementById('np_r').value);
+      var el = document.getElementById('np_preview');
+      if (!el) return;
+      el.textContent = (kg > 1 && (w > 0 || r > 0))
+        ? 'Saved as per kg: wholesale KSh ' + (w > 0 ? Math.round(w / kg * 100) / 100 : '—') + ', retail KSh ' + (r > 0 ? Math.round(r / kg * 100) / 100 : '—')
+        : '';
+    }
+    function addPrice(){
+      var kg = npKg();
+      var w = Number(document.getElementById('np_w').value), r = Number(document.getElementById('np_r').value);
+      var crop = document.getElementById('np_crop').value.trim(), town = document.getElementById('np_town').value.trim();
+      if (!crop || !town) return toast('Enter the crop and the market', true);
+      if (!(w > 0) || !(r > 0)) return toast('Enter wholesale and retail prices', true);
+      if (!(kg > 0)) return toast('Enter how many kg the price is for', true);
+      var body = {
+        cropName: crop, town: town,
+        wholesalePrice: Math.round(w / kg * 100) / 100,
+        retailPrice: Math.round(r / kg * 100) / 100,
+        priceDate: document.getElementById('np_date').value,
+        source: document.getElementById('np_source').value.trim()
+      };
+      api('/prices/add', { method:'POST', body: JSON.stringify(body) })
+        .then(function(res){ toast(res.updated ? 'Price updated' : 'Price added'); refresh(); })
+        .catch(function(){ toast('Save failed', true); });
+    }
+    function deletePrice(id){
+      if (!confirm('Delete this price?')) return;
+      api('/prices/delete', { method:'POST', body: JSON.stringify({ id: id }) })
+        .then(function(){ toast('Price deleted'); refresh(); })
+        .catch(function(){ toast('Delete failed', true); });
     }
     // ── Crop Guides (My Farm's day-by-day guidance content) ──
     var CG_DATA = null, CG_SELECTED_CROP = null;
@@ -741,7 +812,7 @@
     function savePrice(id){
       var w = document.getElementById('w'+id).value, r = document.getElementById('r'+id).value;
       api('/prices',{method:'POST',body:JSON.stringify({id:id,wholesalePrice:w,retailPrice:r})})
-        .then(function(){ toast('✓ Price saved'); }).catch(function(){ toast('Save failed', true); });
+        .then(function(){ toast('Price saved'); refresh(); }).catch(function(){ toast('Save failed', true); });
     }
 
     // ── Helpers ──

@@ -2669,7 +2669,13 @@ function onPriceTownChange(town) {
 
 function loadPricesForTown() {
   var rowsEl = document.getElementById('priceRows');
-  if (!PRICES_TOWN) { if (rowsEl) rowsEl.innerHTML = '<div class="price-row"><div class="price-crop-name">No market data yet.</div></div>'; return; }
+  if (!PRICES_TOWN) {
+    if (rowsEl) rowsEl.innerHTML = '<div class="price-row"><div class="price-crop-name">No prices from the last 7 days yet. Check back soon.</div></div>';
+    PRICES_DATA = []; renderPriceTip();
+    var upd = document.getElementById('priceUpdatedText');
+    if (upd) upd.textContent = 'No recent prices yet';
+    return;
+  }
   if (rowsEl) rowsEl.innerHTML = '<div class="price-row"><div class="price-crop-name">Loading prices…</div></div>';
   fetch('/api/trpc/prices.getByTown?input=' + encodeURIComponent(JSON.stringify({ json: { town: PRICES_TOWN } })))
     .then(function(r){ return r.json(); })
@@ -2727,13 +2733,22 @@ function renderPriceTip() {
 function renderPriceUpdatedText() {
   var el = document.getElementById('priceUpdatedText');
   if (!el) return;
-  var latestMs = PRICES_DATA.reduce(function(max, p) {
-    var t = new Date(p.updatedAt || p.createdAt || 0).getTime();
-    return t > max ? t : max;
-  }, 0);
-  el.textContent = latestMs
-    ? 'Last updated: ' + new Date(latestMs).toLocaleDateString('en-KE', { day: 'numeric', month: 'short' }) + ' · ' + (PRICES_TOWN || '')
-    : 'No price data for ' + (PRICES_TOWN || 'this market') + ' yet';
+  var p0 = PRICES_DATA[0];
+  if (!p0) { el.textContent = 'No recent prices for ' + (PRICES_TOWN || 'this market') + ' yet'; return; }
+  var sources = PRICES_DATA.map(function(p){ return p.source; }).filter(function(x, i, a){ return x && a.indexOf(x) === i; });
+  el.textContent = 'Prices for ' + priceDateLabel(p0.priceDate) + ' · ' + (PRICES_TOWN || '') +
+    (sources.length ? ' · Source: ' + sources.join(', ') : '');
+}
+
+// "2026-12-09" -> "9 Dec" (or "today" / "yesterday").
+function priceDateLabel(d) {
+  if (!d) return '';
+  var dt = new Date(d + 'T00:00:00');
+  var today = new Date(); today.setHours(0,0,0,0);
+  var diff = Math.round((today - dt) / 86400000);
+  if (diff === 0) return 'today';
+  if (diff === 1) return 'yesterday';
+  return dt.toLocaleDateString('en-KE', { day: 'numeric', month: 'short' });
 }
 
 function loadAlertCropOptions() {
@@ -2904,18 +2919,23 @@ function loadHomeStats() {
 function loadHomePrices() {
   var el = document.getElementById('homePriceRows');
   if (!el) return;
-  var empty = function(msg){ el.innerHTML = '<div class="price-row-item"><div class="price-crop" style="grid-column:1/-1;color:var(--grey-text);font-weight:600">' + msg + '</div></div>'; };
+  var section = document.getElementById('homePricesSection');
+  // No recent prices: hide the whole section instead of showing an empty table.
+  var hide = function(){ if (section) section.style.display = 'none'; };
   fetch('/api/trpc/prices.getTowns')
     .then(function(r){ return r.json(); })
     .then(function(d) {
       var towns = (d.result && d.result.data && d.result.data.json) || [];
-      if (!towns.length) { empty('Market prices will appear here once they\'re published.'); return null; }
-      var town = towns.indexOf('Nairobi') >= 0 ? 'Nairobi' : towns[0];
+      if (!towns.length) { hide(); return null; }
+      var town = towns[0];
       return fetch('/api/trpc/prices.getByTown?input=' + encodeURIComponent(JSON.stringify({ json: { town: town } })))
         .then(function(r){ return r.json(); })
         .then(function(d2) {
           var rows = ((d2.result && d2.result.data && d2.result.data.json) || []).slice(0, 6);
-          if (!rows.length) { empty('Market prices will appear here once they\'re published.'); return; }
+          if (!rows.length) { hide(); return; }
+          if (section) section.style.display = '';
+          var note = document.getElementById('homePricesNote');
+          if (note) note.textContent = town + ' · ' + priceDateLabel(rows[0].priceDate);
           el.innerHTML = rows.map(function(p) {
             var cls = p.trend === 'up' ? 'trend-up' : p.trend === 'down' ? 'trend-down' : 'trend-flat';
             var arrow = p.trend === 'up' ? '▲' : p.trend === 'down' ? '▼' : '→';
@@ -2925,7 +2945,7 @@ function loadHomePrices() {
           }).join('');
         });
     })
-    .catch(function() { empty('Couldn\'t load prices right now.'); });
+    .catch(hide);
 }
 
 /* ── INIT ── */
