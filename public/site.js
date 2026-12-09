@@ -32,24 +32,24 @@ var productsLoaded = false;
 /* Crop look (emoji + photo + category) isn't on a listing row, so it's
    keyed by crop name here — mirrors the crop photos already shipped. */
 var CROP_META = {
-  'tomato':       { emoji:'🍅', img:'/images/crop-tomato.jpg',      cat:'vegetables' },
-  'onion':        { emoji:'🧅', img:'/images/crop-onion.jpg',       cat:'vegetables' },
-  'maize':        { emoji:'🌽', img:'/images/crop-maize.jpg',       cat:'grains' },
-  'coffee':       { emoji:'☕', img:'/images/crop-coffee.jpg',      cat:'cash' },
-  'potato':       { emoji:'🥔', img:'/images/crop-potato.jpg',      cat:'vegetables' },
-  'cabbage':      { emoji:'🥬', img:'/images/crop-cabbage.jpg',     cat:'vegetables' },
-  'beans':        { emoji:'🫘', img:'/images/crop-beans.jpg',       cat:'legumes' },
-  'pishori rice': { emoji:'🍚', img:'/images/crop-rice.jpg',        cat:'grains' },
-  'rice':         { emoji:'🍚', img:'/images/crop-rice.jpg',        cat:'grains' },
-  'tea':          { emoji:'🍵', img:'/images/crop-tea.jpg',         cat:'cash' },
-  'avocado':      { emoji:'🥑', img:'/images/crop-avocado.jpg',     cat:'fruits' },
-  'banana':       { emoji:'🍌', img:'/images/crop-banana.jpg',      cat:'fruits' },
-  'french beans': { emoji:'🫛', img:'/images/crop-frenchbeans.jpg', cat:'vegetables' },
-  'sukuma wiki':  { emoji:'🥬', img:'/images/crop-sukuma.jpg',      cat:'vegetables' },
-  'sweet potato': { emoji:'🍠', img:'/images/crop-sweetpotato.jpg', cat:'vegetables' },
+  'tomato':       { emoji:'<svg class=ic aria-hidden=true><use href=#i-leafy-green></use></svg>', img:'/images/crop-tomato.jpg',      cat:'vegetables' },
+  'onion':        { emoji:'<svg class=ic aria-hidden=true><use href=#i-leafy-green></use></svg>', img:'/images/crop-onion.jpg',       cat:'vegetables' },
+  'maize':        { emoji:'<svg class=ic aria-hidden=true><use href=#i-wheat></use></svg>', img:'/images/crop-maize.jpg',       cat:'grains' },
+  'coffee':       { emoji:'<svg class=ic aria-hidden=true><use href=#i-coffee></use></svg>', img:'/images/crop-coffee.jpg',      cat:'cash' },
+  'potato':       { emoji:'<svg class=ic aria-hidden=true><use href=#i-leafy-green></use></svg>', img:'/images/crop-potato.jpg',      cat:'vegetables' },
+  'cabbage':      { emoji:'<svg class=ic aria-hidden=true><use href=#i-leafy-green></use></svg>', img:'/images/crop-cabbage.jpg',     cat:'vegetables' },
+  'beans':        { emoji:'<svg class=ic aria-hidden=true><use href=#i-bean></use></svg>', img:'/images/crop-beans.jpg',       cat:'legumes' },
+  'pishori rice': { emoji:'<svg class=ic aria-hidden=true><use href=#i-wheat></use></svg>', img:'/images/crop-rice.jpg',        cat:'grains' },
+  'rice':         { emoji:'<svg class=ic aria-hidden=true><use href=#i-wheat></use></svg>', img:'/images/crop-rice.jpg',        cat:'grains' },
+  'tea':          { emoji:'<svg class=ic aria-hidden=true><use href=#i-coffee></use></svg>', img:'/images/crop-tea.jpg',         cat:'cash' },
+  'avocado':      { emoji:'<svg class=ic aria-hidden=true><use href=#i-apple></use></svg>', img:'/images/crop-avocado.jpg',     cat:'fruits' },
+  'banana':       { emoji:'<svg class=ic aria-hidden=true><use href=#i-banana></use></svg>', img:'/images/crop-banana.jpg',      cat:'fruits' },
+  'french beans': { emoji:'<svg class=ic aria-hidden=true><use href=#i-leafy-green></use></svg>', img:'/images/crop-frenchbeans.jpg', cat:'vegetables' },
+  'sukuma wiki':  { emoji:'<svg class=ic aria-hidden=true><use href=#i-leafy-green></use></svg>', img:'/images/crop-sukuma.jpg',      cat:'vegetables' },
+  'sweet potato': { emoji:'<svg class=ic aria-hidden=true><use href=#i-leafy-green></use></svg>', img:'/images/crop-sweetpotato.jpg', cat:'vegetables' },
 };
 function cropMeta(name) {
-  return CROP_META[(name||'').toLowerCase().trim()] || { emoji:'🌾', img:null, cat:'vegetables' };
+  return CROP_META[(name||'').toLowerCase().trim()] || { emoji:'<svg class=ic aria-hidden=true><use href=#i-sprout></use></svg>', img:null, cat:'vegetables' };
 }
 
 /* Map a live listing (from market.list) into the shape cardHTML expects. */
@@ -186,7 +186,7 @@ function updateNearMeBanner() {
     var text = banner.querySelector('.near-me-text');
     if (BUYER_LOCATION) {
       var place = BUYER_WARD ? (BUYER_WARD + ', ' + BUYER_LOCATION) : BUYER_LOCATION;
-      if (text) text.textContent = '📍 Showing farmers near ' + place + ' first';
+      if (text) text.textContent = 'Showing farmers near ' + place + ' first';
       banner.style.display = 'flex';
     } else {
       banner.style.display = 'none';
@@ -244,13 +244,13 @@ function farmerCardHTML(f) {
   var stars = '★'.repeat(fullStars) + '☆'.repeat(Math.max(0, 5 - fullStars));
   var placeText = escChat(f.ward ? (f.ward + ', ' + (f.location || 'Kenya')) : (f.location || 'Kenya'));
   return '<div class="farmer-card" onclick="showFarmerShop(' + f.id + ')">' +
-    '<div class="farmer-av">' + (f.avatar ? '<img class="farmer-photo" src="' + escChat(f.avatar) + '" alt="" loading="lazy" onerror="this.remove()">' : '<span class="fa-emoji">🧑‍🌾</span>') + '</div>' +
+    '<div class="farmer-av">' + (f.avatar ? '<img class="farmer-photo" src="' + escChat(f.avatar) + '" alt="" loading="lazy" onerror="this.remove()">' : '<span class="fa-emoji"><svg class=ic aria-hidden=true><use href=#i-user-round></use></svg></span>') + '</div>' +
     '<div class="farmer-name">' + escChat(f.name || 'Farmer') + '<span class="verified-badge-inline" title="Verified Seller">' + VERIFIED_BADGE_SVG + '</span></div>' +
     (wardMatch ? '<div class="near-me-tag" style="display:inline-block;margin:2px 0 3px">Same ward</div>' : countyMatch ? '<div class="near-me-tag" style="display:inline-block;margin:2px 0 3px">Near you</div>' : '') +
-    '<div class="farmer-loc">📍 ' + placeText + '</div>' +
+    '<div class="farmer-loc"><svg class=ic aria-hidden=true><use href=#i-map-pin></use></svg> ' + placeText + '</div>' +
     '<div class="farmer-stars">' + stars + ' ' + rating.toFixed(1) + '</div>' +
     '<div class="farmer-count">' + f.listingCount + ' Listing' + (f.listingCount === 1 ? '' : 's') + '</div>' +
-    '<button class="farmer-card-wa" data-farmer-phone="' + escChat(f.phone || '') + '" data-farmer-name="' + escChat(f.name || 'Farmer') + '" onclick="event.stopPropagation();contactFarmer(this.dataset.farmerPhone,this.dataset.farmerName)">💬 Message</button>' +
+    '<button class="farmer-card-wa" data-farmer-phone="' + escChat(f.phone || '') + '" data-farmer-name="' + escChat(f.name || 'Farmer') + '" onclick="event.stopPropagation();contactFarmer(this.dataset.farmerPhone,this.dataset.farmerName)"><svg class=ic aria-hidden=true><use href=#i-message-circle></use></svg> Message</button>' +
   '</div>';
 }
 
@@ -272,7 +272,7 @@ function featuredFarmerCardHTML(f) {
   return '<div class="featured-farmer-card" onclick="showFarmerShop(' + f.id + ')">' +
     '<div class="ff-badge"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15.477 12.89 1.515 8.526a.5.5 0 0 1-.81.47l-3.58-2.687a1 1 0 0 0-1.197 0l-3.586 2.686a.5.5 0 0 1-.81-.469l1.514-8.526"/><circle cx="12" cy="8" r="6"/></svg>Featured Farm</div>' +
     '<div class="ff-name">' + escChat(f.name || 'Farmer') + '<span class="verified-badge-inline" title="Verified Seller">' + VERIFIED_BADGE_SVG + '</span></div>' +
-    '<div class="ff-loc">📍 ' + placeText + '</div>' +
+    '<div class="ff-loc"><svg class=ic aria-hidden=true><use href=#i-map-pin></use></svg> ' + placeText + '</div>' +
     '<div class="ff-stats">' +
       '<div class="ff-stat"><b>' + f.listingCount + '</b>Listings</div>' +
       '<div class="ff-stat"><b>★ ' + (f.rating || 0).toFixed(1) + '</b>' + f.reviewCount + ' reviews</div>' +
@@ -320,7 +320,7 @@ function waDigits(phone) {
 
 function contactFarmer(phone, name, message) {
   var digits = waDigits(phone);
-  if (!digits) { showToast('📵 ' + name + ' has no WhatsApp number on file'); return; }
+  if (!digits) { showToast(name + ' has no WhatsApp number on file', 'error'); return; }
   var url = 'https://wa.me/' + digits +
     '?text=' + encodeURIComponent(message || ('Habari ' + name + ', I found you on Shamba Sokoni. '));
   window.open(url, '_blank', 'noopener');
@@ -373,11 +373,11 @@ function timeAgo(d) {
 }
 
 function farmerPostCardHTML(p) {
-  var avatarInner = p.farmerAvatar ? '<img src="' + escChat(p.farmerAvatar) + '" alt="" loading="lazy" onerror="this.remove()">' : '🧑‍🌾';
+  var avatarInner = p.farmerAvatar ? '<img src="' + escChat(p.farmerAvatar) + '" alt="" loading="lazy" onerror="this.remove()">' : '<svg class=ic aria-hidden=true><use href=#i-user-round></use></svg>';
   var tagHTML = p.updateType === 'restocked'
-    ? '<span class="fp-tag restocked">📦 Restocked' + (p.listing ? ' — ' + p.listing.quantity + escChat(p.listing.quantityUnit) + ' available' : '') + '</span>'
+    ? '<span class="fp-tag restocked"><svg class=ic aria-hidden=true><use href=#i-package></use></svg> Restocked' + (p.listing ? ' — ' + p.listing.quantity + escChat(p.listing.quantityUnit) + ' available' : '') + '</span>'
     : p.updateType === 'sold_out'
-      ? '<span class="fp-tag sold_out">🚫 Sold Out' + (p.cropName ? ' — ' + escChat(p.cropName) : '') + '</span>'
+      ? '<span class="fp-tag sold_out"><svg class=ic aria-hidden=true><use href=#i-ban></use></svg> Sold Out' + (p.cropName ? ' — ' + escChat(p.cropName) : '') + '</span>'
       : '';
   var imageHTML = p.imageUrl ? '<img class="fp-photo" src="' + escChat(p.imageUrl) + '" alt="" loading="lazy" onerror="this.remove()">' : '';
   return '<div class="farmer-post-card">' +
@@ -464,17 +464,17 @@ function removePostPhoto() {
 function submitFarmerPost() {
   var contentInput = document.getElementById('postContentInput');
   var content = (contentInput.value || '').trim();
-  if (!content && !POST_PHOTO_DATA_URL) { showToast('⚠️ Write something or add a photo first'); return; }
+  if (!content && !POST_PHOTO_DATA_URL) { showToast('Write something or add a photo first', 'warn'); return; }
 
-  var body = { content: content || '📷 Photo', action: POST_ACTION };
+  var body = { content: content || 'Photo', action: POST_ACTION };
   if (POST_PHOTO_DATA_URL) body.imageUrl = POST_PHOTO_DATA_URL;
   if (POST_ACTION === 'restocked' || POST_ACTION === 'sold_out') {
     var listingId = document.getElementById('postListingSelect').value;
-    if (!listingId) { showToast('⚠️ Pick which listing this update is for'); return; }
+    if (!listingId) { showToast('Pick which listing this update is for', 'warn'); return; }
     body.listingId = Number(listingId);
     if (POST_ACTION === 'restocked') {
       var qty = parseFloat(document.getElementById('postQuantityInput').value);
-      if (!qty || qty <= 0) { showToast('⚠️ Enter the new quantity available'); return; }
+      if (!qty || qty <= 0) { showToast('Enter the new quantity available', 'warn'); return; }
       body.newQuantity = qty;
     }
   }
@@ -491,12 +491,12 @@ function submitFarmerPost() {
       var qtyInput = document.getElementById('postQuantityInput');
       if (qtyInput) qtyInput.value = '';
       removePostPhoto();
-      showToast('✅ Posted');
+      showToast('Posted', 'success');
       loadFarmerFeed();
       if (POST_ACTION !== 'none') loadMyListingsForPost();
     })
     .catch(function(err) {
-      showToast('❌ ' + (err.message || 'Could not post update'));
+      showToast((err.message || 'Could not post update'), 'error');
     });
 }
 
@@ -506,7 +506,7 @@ function renderFarmerShopHeader(f) {
   var avatarEl = document.getElementById('fsAvatar');
   if (avatarEl) avatarEl.innerHTML = f.avatar
     ? '<img class="farmer-photo" src="' + escChat(f.avatar) + '" alt="" loading="lazy" onerror="this.remove()">'
-    : '<span class="fa-emoji">🧑‍🌾</span>';
+    : '<span class="fa-emoji"><svg class=ic aria-hidden=true><use href=#i-user-round></use></svg></span>';
 
   var nameEl = document.getElementById('fsName');
   if (nameEl) nameEl.textContent = f.name || 'Farmer';
@@ -515,7 +515,7 @@ function renderFarmerShopHeader(f) {
   if (badgesEl) {
     var badges = '';
     if (f.verified) badges += '<span class="verified-badge-inline" title="Verified Seller">' + VERIFIED_BADGE_SVG + '</span>';
-    if (f.premium) badges += '<span class="fs-premium-tag">⭐ Premium Seller</span>';
+    if (f.premium) badges += '<span class="fs-premium-tag"><svg class=ic aria-hidden=true><use href=#i-star></use></svg> Premium Seller</span>';
     badgesEl.innerHTML = badges;
   }
 
@@ -524,7 +524,7 @@ function renderFarmerShopHeader(f) {
     var placeText = escChat(f.ward ? (f.ward + ', ' + (f.location || 'Kenya')) : (f.location || 'Kenya'));
     var rating = f.rating || 0;
     metaEl.innerHTML =
-      '<span>📍 ' + placeText + '</span>' +
+      '<span><svg class=ic aria-hidden=true><use href=#i-map-pin></use></svg> ' + placeText + '</span>' +
       '<span>★ ' + rating.toFixed(1) + ' (' + f.reviewCount + ' review' + (f.reviewCount === 1 ? '' : 's') + ')</span>' +
       '<span>' + f.listings.length + ' listing' + (f.listings.length === 1 ? '' : 's') + '</span>';
   }
@@ -558,7 +558,7 @@ function renderFarmerShop(farmerId) {
       renderFarmerShopHeader(f);
       var titleEl = document.getElementById('fsListingsTitle');
       var products = f.listings.map(mapListing);
-      if (titleEl) titleEl.textContent = '🌾 Listings (' + products.length + ')';
+      if (titleEl) titleEl.textContent = 'Listings (' + products.length + ')';
       if (grid) {
         grid.innerHTML = products.length
           ? products.map(cardHTML).join('')
@@ -628,14 +628,14 @@ function cardHTML(p) {
       (p.img ? '<img class="prod-photo" src="' + escChat(p.img) + '" alt="' + escChat(p.name) + '" loading="lazy" onerror="this.remove()">' : '') +
       (p.disc ? '<div class="prod-discount">' + p.disc + '</div>' : '') +
       (p.ok   ? '<div class="prod-check">' + VERIFIED_BADGE_SVG + '</div>' : '') +
-      (p.hasPhoto ? '<div class="prod-photo-badge" title="Real photo from farmer">📸 Verified</div>' : '') +
-      (p.fresh ? '<div class="prod-fresh-badge">' + (p.fresh === 'Today' ? '🌱' : '🌾') + ' ' + p.fresh + '</div>' : '') +
+      (p.hasPhoto ? '<div class="prod-photo-badge" title="Real photo from farmer"><svg class=ic aria-hidden=true><use href=#i-camera></use></svg> Verified</div>' : '') +
+      (p.fresh ? '<div class="prod-fresh-badge">' + (p.fresh === 'Today' ? '<svg class=ic aria-hidden=true><use href=#i-sprout></use></svg>' : '<svg class=ic aria-hidden=true><use href=#i-wheat></use></svg>') + ' ' + p.fresh + '</div>' : '') +
       '<button class="prod-fav' + (p.fav ? ' favorited' : '') + '" data-listing-id="' + p.id + '" onclick="event.stopPropagation();toggleFavoriteBtn(this)">' + (p.fav ? '♥' : '♡') + '</button>' +
     '</div>' +
     '<div class="prod-body">' +
-      '<div class="prod-name">' + escChat(p.name) + (p.premium ? ' <span class="prod-premium-badge" title="Premium seller">⭐</span>' : '') + '</div>' +
-      (p.farmerId ? '<div class="prod-farmer" onclick="event.stopPropagation();showFarmerShop(' + p.farmerId + ')">🧑‍🌾 ' + escChat(p.farmer) + '</div>' : '') +
-      '<div class="prod-meta">📍 ' + escChat(p.county) +
+      '<div class="prod-name">' + escChat(p.name) + (p.premium ? ' <span class="prod-premium-badge" title="Premium seller"><svg class=ic aria-hidden=true><use href=#i-star></use></svg></span>' : '') + '</div>' +
+      (p.farmerId ? '<div class="prod-farmer" onclick="event.stopPropagation();showFarmerShop(' + p.farmerId + ')"><svg class=ic aria-hidden=true><use href=#i-user-round></use></svg> ' + escChat(p.farmer) + '</div>' : '') +
+      '<div class="prod-meta"><svg class=ic aria-hidden=true><use href=#i-map-pin></use></svg> ' + escChat(p.county) +
         (BUYER_LOCATION && (p.county||'').toLowerCase() === BUYER_LOCATION.toLowerCase() ? ' <span class="near-me-tag">Near you</span>' : '') +
         ' · <span class="prod-rating">★ ' + p.rating + '</span></div>' +
       '<div class="prod-price-row">' +
@@ -647,7 +647,7 @@ function cardHTML(p) {
         '<button class="prod-add' + (inCart ? ' added' : '') + '" onclick="addToCart(event,' + p.id + ')">' +
           (inCart ? '✓ Added' : '+ Cart') +
         '</button>' +
-        '<button class="prod-wa" title="Chat with the farmer on WhatsApp" aria-label="Chat with the farmer on WhatsApp" data-crop-name="' + escChat(p.name) + '" data-farmer-phone="' + escChat(p.farmerPhone || '') + '" data-farmer-name="' + escChat(p.farmer) + '" onclick="event.stopPropagation();openWA(this.dataset.cropName,this.dataset.farmerPhone,this.dataset.farmerName)">💬</button>' +
+        '<button class="prod-wa" title="Chat with the farmer on WhatsApp" aria-label="Chat with the farmer on WhatsApp" data-crop-name="' + escChat(p.name) + '" data-farmer-phone="' + escChat(p.farmerPhone || '') + '" data-farmer-name="' + escChat(p.farmer) + '" onclick="event.stopPropagation();openWA(this.dataset.cropName,this.dataset.farmerPhone,this.dataset.farmerName)"><svg class=ic aria-hidden=true><use href=#i-message-circle></use></svg></button>' +
       '</div>' +
     '</div>' +
   '</div>';
@@ -682,7 +682,7 @@ function renderShopGrid() {
 }
 
 function loadingHTML() {
-  return '<p style="grid-column:span 2;text-align:center;padding:24px;color:var(--grey-text)">🌾 Loading fresh produce…</p>';
+  return '<p style="grid-column:span 2;text-align:center;padding:24px;color:var(--grey-text)"><svg class=ic aria-hidden=true><use href=#i-wheat></use></svg> Loading fresh produce…</p>';
 }
 
 /* ── CART ACTIONS ── */
@@ -692,7 +692,7 @@ function addToCart(e, id) {
   var ex = cart.find(function(c){return c.id===id;});
   if (ex) ex.qty++; else cart.push({id:p.id,name:p.name,emoji:p.emoji,price:p.price,unit:p.unit,qty:1});
   saveCart(); updateCart(); renderHomeGrid(); renderShopGrid();
-  showToast('✓ ' + p.name + ' added to cart');
+  showToast(p.name + ' added to cart', 'success');
 }
 
 function quickAdd(id) { addToCart({stopPropagation:function(){}}, id); }
@@ -702,7 +702,7 @@ function quickAdd(id) { addToCart({stopPropagation:function(){}}, id); }
 // feel, then reverts if the server call fails. Favorites feed AI
 // Recommendations and the Uliza Zao chat, not just a "saved" list.
 function toggleFavoriteBtn(btn) {
-  if (!CURRENT_USER) { showToast('👤 Please sign in first'); return; }
+  if (!CURRENT_USER) { showToast('Please sign in first', 'info'); return; }
   var id = Number(btn.dataset.listingId);
   var p = PRODUCTS.find(function(x){return x.id===id;});
   var next = !(p && p.fav);
@@ -717,13 +717,13 @@ function toggleFavoriteBtn(btn) {
   .then(function(r){ return r.json(); })
   .then(function(data) {
     if (data.error) throw new Error(trpcErrorMessage(data.error) || 'Could not update favorites');
-    showToast(next ? '❤️ Saved to favorites' : '💔 Removed from favorites');
+    showToast(next ? 'Saved to favorites' : 'Removed from favorites', 'success');
   })
   .catch(function(err) {
     if (p) p.fav = !next;
     btn.classList.toggle('favorited', !next);
     btn.textContent = !next ? '♥' : '♡';
-    showToast('❌ ' + (err.message || 'Could not update favorites'));
+    showToast((err.message || 'Could not update favorites'), 'error');
   });
 }
 
@@ -748,7 +748,7 @@ function updateCart() {
   if (totEl) totEl.textContent = 'KSh ' + total.toLocaleString();
   var body = document.getElementById('cartBody');
   if (!body) return;
-  if (!cart.length) { body.innerHTML = '<div class="cart-empty"><span>🌿</span><p>Your cart is empty</p></div>'; return; }
+  if (!cart.length) { body.innerHTML = '<div class="cart-empty"><span><svg class=ic aria-hidden=true><use href=#i-leaf></use></svg></span><p>Your cart is empty</p></div>'; return; }
   body.innerHTML = cart.map(function(c){
     return '<div class="cart-item">' +
       '<div class="cart-item-img">' + c.emoji + '</div>' +
@@ -833,9 +833,9 @@ function toggleCart() {
 }
 
 function checkout() {
-  if (!cart.length) { showToast('🛒 Your cart is empty'); return; }
+  if (!cart.length) { showToast('Your cart is empty', 'info'); return; }
   if (!CURRENT_USER) {
-    showToast('👤 Please sign in to complete checkout');
+    showToast('Please sign in to complete checkout', 'info');
     enterApp();
     return;
   }
@@ -909,7 +909,7 @@ function selectPayMethod(method) {
       '<div class="auth-field" style="margin-top:4px"><label>M-Pesa Phone Number</label>',
         '<input type="tel" id="mpesaPhone" placeholder="e.g. 0712 345 678" value="' + escChat(knownPhone) + '" />',
       '</div>',
-      '<button class="auth-submit mpesa-pay-btn" onclick="initiateMpesa(' + PAY_TOTAL + ')">📲 Send M-Pesa Request</button>',
+      '<button class="auth-submit mpesa-pay-btn" onclick="initiateMpesa(' + PAY_TOTAL + ')"><svg class=ic aria-hidden=true><use href=#i-smartphone></use></svg> Send M-Pesa Request</button>',
       '<p class="pay-back-link" onclick="backToMethods()">↩ Choose a different method</p>',
       '<p style="text-align:center;font-size:11px;color:var(--grey-text);margin-top:10px">Powered by Safaricom Daraja · Secure · Instant</p>',
       '<div id="mpesaStatus" style="display:none"></div>',
@@ -933,7 +933,7 @@ function selectPayMethod(method) {
 
 function initiatePaypal() {
   var btn = document.getElementById('paypalBtn');
-  btn.textContent = '⏳ Creating order…'; btn.disabled = true;
+  btn.textContent = 'Creating order…'; btn.disabled = true;
   createOrdersFromCart()
   .then(function(orderIds) {
     return fetch('/api/trpc/paypal.createOrder', {
@@ -949,16 +949,16 @@ function initiatePaypal() {
   })
   .catch(function(err) {
     btn.textContent = 'Continue to PayPal →'; btn.disabled = false;
-    showToast('❌ ' + (err.message || 'Could not start PayPal checkout'));
+    showToast((err.message || 'Could not start PayPal checkout'), 'error');
   });
 }
 
 function initiatePesapal() {
   var phone = (document.getElementById('pesapalPhone')||{}).value || '';
   var email = (document.getElementById('pesapalEmail')||{}).value || '';
-  if (!phone.trim() && !email.trim()) { showToast('⚠️ Please enter your phone number or email'); return; }
+  if (!phone.trim() && !email.trim()) { showToast('Please enter your phone number or email', 'warn'); return; }
   var btn = document.getElementById('pesapalBtn');
-  btn.textContent = '⏳ Creating order…'; btn.disabled = true;
+  btn.textContent = 'Creating order…'; btn.disabled = true;
   createOrdersFromCart()
   .then(function(orderIds) {
     return fetch('/api/trpc/pesapal.submitOrder', {
@@ -974,7 +974,7 @@ function initiatePesapal() {
   })
   .catch(function(err) {
     btn.textContent = 'Continue to Pesapal →'; btn.disabled = false;
-    showToast('❌ ' + (err.message || 'Could not start Pesapal checkout'));
+    showToast((err.message || 'Could not start Pesapal checkout'), 'error');
   });
 }
 
@@ -987,31 +987,31 @@ function handlePaymentRedirect() {
   var label = provider === 'paypal' ? 'PayPal' : provider === 'pesapal' ? 'Pesapal' : provider;
   if (pay === 'success') {
     cart = []; saveCart(); updateCart(); renderHomeGrid(); renderShopGrid();
-    showToast('✅ Payment received via ' + label + '! Order confirmed.');
+    showToast('Payment received via ' + label + '! Order confirmed.', 'success');
   } else if (pay === 'cancelled') {
-    showToast('🚫 ' + label + ' payment cancelled.');
+    showToast(label + ' payment cancelled.', 'error');
   } else if (pay === 'pending') {
-    showToast('⏳ ' + label + ' payment is still processing — we\'ll confirm once it clears.');
+    showToast(label + ' payment is still processing — we\'ll confirm once it clears.', 'loading');
   } else if (pay === 'failed') {
-    showToast('❌ ' + label + ' payment failed. Please try again.');
+    showToast(label + ' payment failed. Please try again.', 'error');
   } else {
-    showToast('❌ Something went wrong. Contact support if you were charged.');
+    showToast('Something went wrong. Contact support if you were charged.', 'error');
   }
   history.replaceState(null, '', location.pathname + location.hash);
 }
 
 function initiateMpesa(amount) {
   var phone = (document.getElementById('mpesaPhone')||{}).value||'';
-  if (!phone.trim()) { showToast('⚠️ Please enter your M-Pesa phone number'); return; }
+  if (!phone.trim()) { showToast('Please enter your M-Pesa phone number', 'warn'); return; }
 
   var btn = document.querySelector('.mpesa-pay-btn');
-  btn.textContent = '⏳ Sending request…';
+  btn.textContent = 'Sending request…';
   btn.disabled = true;
 
   var statusEl = document.getElementById('mpesaStatus');
   statusEl.style.display = 'block';
   statusEl.className = 'mpesa-status pending';
-  statusEl.innerHTML = '📲 <strong>Check your phone</strong><br>Enter your M-Pesa PIN when prompted.';
+  statusEl.innerHTML = '<svg class=ic aria-hidden=true><use href=#i-smartphone></use></svg> <strong>Check your phone</strong><br>Enter your M-Pesa PIN when prompted.';
 
   // Create the real order records first, then request the STK push
   createOrdersFromCart()
@@ -1035,14 +1035,14 @@ function initiateMpesa(amount) {
     if (data.error) throw new Error(trpcErrorMessage(data.error) || 'STK Push failed');
     var result = data.result && data.result.data ? data.result.data : data.result;
     var checkoutId = result.checkoutRequestId;
-    showToast('📲 M-Pesa prompt sent! Check your phone.');
+    showToast('M-Pesa prompt sent! Check your phone.', 'info');
     pollMpesaStatus(checkoutId, 0);
   })
   .catch(function(err) {
-    btn.textContent = '📲 Send M-Pesa Request';
+    btn.textContent = 'Send M-Pesa Request';
     btn.disabled = false;
     statusEl.className = 'mpesa-status failed';
-    statusEl.innerHTML = '❌ <strong>Request failed:</strong> ' + (err.message || 'Please try again.');
+    statusEl.innerHTML = '<svg class=ic aria-hidden=true><use href=#i-circle-x></use></svg> <strong>Request failed:</strong> ' + (err.message || 'Please try again.');
     console.error('M-Pesa error:', err);
   });
 }
@@ -1052,7 +1052,7 @@ function pollMpesaStatus(checkoutId, attempts) {
     var statusEl = document.getElementById('mpesaStatus');
     if (statusEl) {
       statusEl.className = 'mpesa-status failed';
-      statusEl.innerHTML = '⏱ <strong>Timed out.</strong> Check your phone and try again.';
+      statusEl.innerHTML = '<svg class=ic aria-hidden=true><use href=#i-timer></use></svg> <strong>Timed out.</strong> Check your phone and try again.';
     }
     return;
   }
@@ -1067,20 +1067,20 @@ function pollMpesaStatus(checkoutId, attempts) {
 
       if (status === 'completed') {
         statusEl.className = 'mpesa-status completed';
-        statusEl.innerHTML = '✅ <strong>Payment confirmed!</strong><br>Your order has been placed. Thank you!';
+        statusEl.innerHTML = '<svg class=ic aria-hidden=true><use href=#i-circle-check></use></svg> <strong>Payment confirmed!</strong><br>Your order has been placed. Thank you!';
         cart = []; saveCart(); updateCart(); renderHomeGrid(); renderShopGrid();
-        showToast('✅ Payment received! Order confirmed.');
+        showToast('Payment received! Order confirmed.', 'success');
         setTimeout(closeMpesa, 3000);
       } else if (status === 'failed') {
         statusEl.className = 'mpesa-status failed';
-        statusEl.innerHTML = '❌ <strong>Payment failed.</strong> Please try again.';
+        statusEl.innerHTML = '<svg class=ic aria-hidden=true><use href=#i-circle-x></use></svg> <strong>Payment failed.</strong> Please try again.';
         var btn = document.querySelector('.mpesa-pay-btn');
-        if (btn) { btn.textContent = '📲 Send M-Pesa Request'; btn.disabled = false; }
+        if (btn) { btn.textContent = 'Send M-Pesa Request'; btn.disabled = false; }
       } else if (status === 'cancelled') {
         statusEl.className = 'mpesa-status failed';
-        statusEl.innerHTML = '🚫 <strong>Cancelled.</strong> You cancelled the M-Pesa prompt.';
+        statusEl.innerHTML = '<svg class=ic aria-hidden=true><use href=#i-ban></use></svg> <strong>Cancelled.</strong> You cancelled the M-Pesa prompt.';
         var btn = document.querySelector('.mpesa-pay-btn');
-        if (btn) { btn.textContent = '📲 Send M-Pesa Request'; btn.disabled = false; }
+        if (btn) { btn.textContent = 'Send M-Pesa Request'; btn.disabled = false; }
       } else {
         pollMpesaStatus(checkoutId, attempts + 1);
       }
@@ -1213,8 +1213,8 @@ function initGoogleSignIn(clientId) {
 }
 
 function handleGoogleCredential(response) {
-  if (!response || !response.credential) { showToast('❌ Google sign-in was cancelled'); return; }
-  showToast('⏳ Signing you in…');
+  if (!response || !response.credential) { showToast('Google sign-in was cancelled', 'error'); return; }
+  showToast('Signing you in…', 'loading');
   fetch('/api/trpc/auth.googleSignIn', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -1225,9 +1225,9 @@ function handleGoogleCredential(response) {
     if (data.error) throw new Error(trpcErrorMessage(data.error) || 'Google sign-in failed');
     closeAuth();
     checkAuthState();
-    showToast('✅ Welcome to Shamba Sokoni!');
+    showToast('Welcome to Shamba Sokoni!', 'success');
   })
-  .catch(function(err) { showToast('❌ ' + (err.message || 'Google sign-in failed')); });
+  .catch(function(err) { showToast((err.message || 'Google sign-in failed'), 'error'); });
 }
 
 function closeAuth() {
@@ -1282,7 +1282,7 @@ function resendOtpCode() {
 function requestOtpCode(channel) {
   channel = channel === 'whatsapp' ? 'whatsapp' : 'sms';
   var phone = (document.getElementById('authPhone')||{}).value || '';
-  if (!phone.trim()) { showToast('⚠️ Please enter your phone number'); return; }
+  if (!phone.trim()) { showToast('Please enter your phone number', 'warn'); return; }
   var smsBtn = document.getElementById('authSendBtn');
   var waBtn = document.getElementById('authWaBtn');
   var btn = channel === 'whatsapp' && waBtn ? waBtn : smsBtn;
@@ -1290,7 +1290,7 @@ function requestOtpCode(channel) {
     smsBtn.innerHTML = SMS_BTN_HTML; smsBtn.disabled = false;
     if (waBtn) { waBtn.innerHTML = WA_BTN_HTML; waBtn.disabled = false; }
   }
-  btn.textContent = channel === 'whatsapp' ? '⏳ Sending…' : '⏳ Sending SMS…';
+  btn.textContent = channel === 'whatsapp' ? 'Sending…' : 'Sending SMS…';
   smsBtn.disabled = true; if (waBtn) waBtn.disabled = true;
   var row = document.getElementById('authResendRow');
   if (row && document.getElementById('auth-step-code').style.display !== 'none') row.innerHTML = 'Sending…';
@@ -1310,23 +1310,23 @@ function requestOtpCode(channel) {
     document.getElementById('auth-step-phone').style.display = 'none';
     document.getElementById('auth-step-code').style.display = '';
     document.getElementById('authCodeSentTo').textContent = 'Code sent to ' + phone + (used === 'whatsapp' ? ' via WhatsApp' : ' via SMS');
-    if (res.fellBack) showToast(used === 'whatsapp' ? '📲 SMS failed, so we sent your code on WhatsApp' : '💬 WhatsApp failed, so we sent your code by SMS');
-    else showToast(used === 'whatsapp' ? '📲 Check WhatsApp for your code' : '💬 Check your SMS inbox for your code');
+    if (res.fellBack) showToast(used === 'whatsapp' ? 'SMS failed, so we sent your code on WhatsApp' : 'WhatsApp failed, so we sent your code by SMS', 'info');
+    else showToast(used === 'whatsapp' ? 'Check WhatsApp for your code' : 'Check your SMS inbox for your code', 'info');
     startResendCountdown();
   })
   .catch(function(err) {
     resetButtons();
     renderResendRow(); // undo the "Sending…" state a resend attempt shows, so retry is possible
-    showToast('❌ ' + (err.message || 'Could not send code'));
+    showToast((err.message || 'Could not send code'), 'error');
   });
 }
 
 function verifyOtpCode() {
   var code = (document.getElementById('authCode')||{}).value || '';
   var name = (document.getElementById('authName')||{}).value || '';
-  if (!code.trim()) { showToast('⚠️ Please enter the code'); return; }
+  if (!code.trim()) { showToast('Please enter the code', 'warn'); return; }
   var btn = document.getElementById('authVerifyBtn');
-  btn.textContent = '⏳ Verifying…'; btn.disabled = true;
+  btn.textContent = 'Verifying…'; btn.disabled = true;
   fetch('/api/trpc/auth.verifyOtp', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -1338,11 +1338,11 @@ function verifyOtpCode() {
     if (data.error) throw new Error(trpcErrorMessage(data.error) || 'Invalid code');
     closeAuth();
     checkAuthState();
-    showToast('✅ Welcome to Shamba Sokoni!');
+    showToast('Welcome to Shamba Sokoni!', 'success');
   })
   .catch(function(err) {
     btn.innerHTML = VERIFY_BTN_HTML; btn.disabled = false;
-    showToast('❌ ' + (err.message || 'Invalid code'));
+    showToast((err.message || 'Invalid code'), 'error');
   });
 }
 
@@ -1376,7 +1376,7 @@ function renderAuthState() {
   var btn = document.getElementById('signInBtn');
   if (!btn) return;
   if (CURRENT_USER) {
-    btn.textContent = '👤 ' + (CURRENT_USER.name || CURRENT_USER.phone || CURRENT_USER.email || 'Account');
+    btn.textContent = '' + (CURRENT_USER.name || CURRENT_USER.phone || CURRENT_USER.email || 'Account');
     btn.onclick = function() { showPage('account'); };
   } else {
     btn.textContent = 'Sign In';
@@ -1386,8 +1386,8 @@ function renderAuthState() {
 
 function doLogout() {
   fetch('/api/trpc/auth.logout', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })
-    .then(function(){ CURRENT_USER = null; refreshActivePageForAuth(); showToast('👋 Signed out'); })
-    .catch(function(){ showToast('❌ Could not sign out, try again'); });
+    .then(function(){ CURRENT_USER = null; refreshActivePageForAuth(); showToast('Signed out', 'info'); })
+    .catch(function(){ showToast('Could not sign out, try again', 'error'); });
 }
 
 /* ── AI FARM ASSISTANT CHAT ── */
@@ -1405,22 +1405,22 @@ var CHAT_UI_STRINGS = {
     onlineStatus: 'Online · Replies instantly',
     gateTitle: 'Sign in to chat',
     gateText: "Zao remembers your conversation when you're signed in — with your phone number, it's free. You can also chat as a guest right away.",
-    gateBtn: '📱 Sign In',
-    sugTomato: '🍅 Tomato advice', sugMaize: '🌽 Maize advice', sugPest: '🐛 Pest control', sugAvocado: '🥑 Avocado tips',
+    gateBtn: 'Sign In',
+    sugTomato: 'Tomato advice', sugMaize: 'Maize advice', sugPest: 'Pest control', sugAvocado: 'Avocado tips',
     inputPlaceholder: 'Ask about your crop, e.g. tomato pests…',
     attachTitle: 'Attach a photo',
-    emptyState: '👋 Ask me anything about your crops — try "Tomato" or "pests" to get started.',
+    emptyState: 'Ask me anything about your crops — try "Tomato" or "pests" to get started.',
   },
   sw: {
     heroSubtitle: 'Pata ushauri wa haraka kuhusu utunzaji wa mazao, wadudu, ratiba za upandaji na mengine — wakati wowote.',
     onlineStatus: 'Mtandaoni · Hujibu Papo Hapo',
     gateTitle: 'Ingia ili kuzungumza',
     gateText: 'Zao hukumbuka mazungumzo yako ukiingia — kwa nambari yako ya simu, ni bure. Unaweza pia kuzungumza kama mgeni papo hapo.',
-    gateBtn: '📱 Ingia',
-    sugTomato: '🍅 Ushauri wa Nyanya', sugMaize: '🌽 Ushauri wa Mahindi', sugPest: '🐛 Udhibiti wa Wadudu', sugAvocado: '🥑 Vidokezo vya Parachichi',
+    gateBtn: 'Ingia',
+    sugTomato: 'Ushauri wa Nyanya', sugMaize: 'Ushauri wa Mahindi', sugPest: 'Udhibiti wa Wadudu', sugAvocado: 'Vidokezo vya Parachichi',
     inputPlaceholder: 'Uliza kuhusu zao lako, mf. wadudu wa nyanya…',
     attachTitle: 'Ambatisha picha',
-    emptyState: '👋 Niulize chochote kuhusu mazao yako — jaribu "Nyanya" au "wadudu" kuanza.',
+    emptyState: 'Niulize chochote kuhusu mazao yako — jaribu "Nyanya" au "wadudu" kuanza.',
   },
 };
 
@@ -1528,7 +1528,7 @@ function appendGuestChatHistory(message) {
   try {
     var history = loadGuestChatHistory();
     history.push(message.messageType === 'image'
-      ? { direction: message.direction, content: message.direction === 'outgoing' ? '📷 Photo shared' : message.content, messageType: 'text', metadata: message.metadata }
+      ? { direction: message.direction, content: message.direction === 'outgoing' ? 'Photo shared' : message.content, messageType: 'text', metadata: message.metadata }
       : message);
     localStorage.setItem(GUEST_CHAT_HISTORY_KEY, JSON.stringify(history.slice(-GUEST_CHAT_HISTORY_MAX)));
   } catch (e) {} // storage full/unavailable — conversation still works, just won't survive a reload
@@ -1601,7 +1601,7 @@ function sendChatMessage() {
   .then(function(r){ return r.json(); })
   .then(function(d) {
     input.disabled = false;
-    if (d.error) { showToast('❌ ' + (d.error.message || 'Could not send message')); return; }
+    if (d.error) { showToast((d.error.message || 'Could not send message'), 'error'); return; }
     if (signedIn) return loadChatMessages(); // re-fetch persisted history
     // Guest mode: nothing was saved server-side, so render the reply directly
     // and stash it in this device's local history alongside the outgoing one.
@@ -1615,7 +1615,7 @@ function sendChatMessage() {
   })
   .catch(function() {
     input.disabled = false;
-    showToast('❌ Could not send message');
+    showToast('Could not send message', 'error');
   });
 }
 
@@ -1660,7 +1660,7 @@ function sendChatPhoto(dataUrl) {
   })
   .then(function(r){ return r.json(); })
   .then(function(d) {
-    if (d.error) { showToast('❌ ' + (d.error.message || 'Could not send photo')); return; }
+    if (d.error) { showToast((d.error.message || 'Could not send photo'), 'error'); return; }
     if (signedIn) return loadChatMessages(); // re-fetch persisted history
     // Guest mode: nothing was saved server-side, so render the reply directly
     // and stash it in this device's local history alongside the outgoing one.
@@ -1673,7 +1673,7 @@ function sendChatPhoto(dataUrl) {
     }
   })
   .catch(function() {
-    showToast('❌ Could not send photo');
+    showToast('Could not send photo', 'error');
   });
 }
 
@@ -1681,7 +1681,7 @@ function sendChatPhoto(dataUrl) {
 var ORDER_STEPS = ['pending', 'confirmed', 'in_transit', 'delivered'];
 var ORDER_STEP_LABELS = { pending: 'Pending', confirmed: 'Confirmed', in_transit: 'In Transit', delivered: 'Delivered' };
 var ORDER_NEXT_STATUS = { pending: 'confirmed', confirmed: 'in_transit', in_transit: 'delivered' };
-var ORDER_NEXT_LABEL  = { pending: '✓ Confirm Order', confirmed: '🚚 Mark In Transit', in_transit: '📦 Mark Delivered' };
+var ORDER_NEXT_LABEL  = { pending: '✓ Confirm Order', confirmed: '<svg class=ic aria-hidden=true><use href=#i-truck></use></svg> Mark In Transit', in_transit: '<svg class=ic aria-hidden=true><use href=#i-package></use></svg> Mark Delivered' };
 
 function orderStepperHTML(status) {
   if (status === 'cancelled') return '<div class="order-cancelled-tag">✕ Order Cancelled</div>';
@@ -1711,7 +1711,7 @@ function orderCardHTML(o) {
   var rateBtn = o.status === 'delivered'
     ? (o.hasReviewed
         ? '<span class="order-reviewed-tag">✓ Reviewed</span>'
-        : '<button class="order-rate-btn" data-order-id="' + o.id + '" data-reviewee-id="' + o.counterpartyId + '" data-reviewee-name="' + escChat(o.counterpartyName) + '" onclick="openRatingModal(this)">⭐ Rate ' + (o.role === 'farmer' ? 'Buyer' : 'Farmer') + '</button>')
+        : '<button class="order-rate-btn" data-order-id="' + o.id + '" data-reviewee-id="' + o.counterpartyId + '" data-reviewee-name="' + escChat(o.counterpartyName) + '" onclick="openRatingModal(this)"><svg class=ic aria-hidden=true><use href=#i-star></use></svg> Rate ' + (o.role === 'farmer' ? 'Buyer' : 'Farmer') + '</button>')
     : '';
   return '<div class="order-card">' +
     '<div class="order-card-top">' +
@@ -1776,23 +1776,23 @@ function advanceOrderStatus(orderId, newStatus) {
   .then(function(r){ return r.json(); })
   .then(function(data) {
     if (data.error) throw new Error(trpcErrorMessage(data.error) || 'Could not update order');
-    showToast('✅ Order updated');
+    showToast('Order updated', 'success');
     renderOrdersPage();
   })
   .catch(function(err) {
-    showToast('❌ ' + (err.message || 'Could not update order'));
+    showToast((err.message || 'Could not update order'), 'error');
   });
 }
 
 /* ── MY FARM (planting log + day-by-day task guidance) ── */
-var FARM_ACTIVITY_ICONS = { fertilizer: '🧪', pesticide: '🐛', fungicide: '🍄', herbicide: '🌿', irrigation: '💧', pruning: '✂️', harvest: '🌾' };
+var FARM_ACTIVITY_ICONS = { fertilizer: '<svg class=ic aria-hidden=true><use href=#i-flask-conical></use></svg>', pesticide: '<svg class=ic aria-hidden=true><use href=#i-bug></use></svg>', fungicide: '<svg class=ic aria-hidden=true><use href=#i-shield></use></svg>', herbicide: '<svg class=ic aria-hidden=true><use href=#i-leaf></use></svg>', irrigation: '<svg class=ic aria-hidden=true><use href=#i-droplets></use></svg>', pruning: '<svg class=ic aria-hidden=true><use href=#i-scissors></use></svg>', harvest: '<svg class=ic aria-hidden=true><use href=#i-wheat></use></svg>' };
 
 function farmTaskLineHTML(t, muted) {
-  var icon = FARM_ACTIVITY_ICONS[t.activityType] || '📌';
+  var icon = FARM_ACTIVITY_ICONS[t.activityType] || '<svg class=ic aria-hidden=true><use href=#i-pin></use></svg>';
   var extra = t.productName ? ' — ' + t.productName : '';
   var sub = muted ? ('In ' + t.daysUntil + ' day' + (t.daysUntil === 1 ? '' : 's')) : (t.dosage || '');
   var amountLine = t.amount
-    ? '<div class="farm-task-amount">🛒 Buy ' + t.amount.totalKg + ' kg' + (t.amount.bags ? ' (≈' + t.amount.bags + ' × 50kg bags)' : '') + ' for your plot</div>'
+    ? '<div class="farm-task-amount"><svg class=ic aria-hidden=true><use href=#i-shopping-cart></use></svg> Buy ' + t.amount.totalKg + ' kg' + (t.amount.bags ? ' (≈' + t.amount.bags + ' × 50kg bags)' : '') + ' for your plot</div>'
     : '';
   return '<div class="farm-task-line' + (muted ? ' muted' : '') + '"><span class="farm-task-icon">' + icon + '</span>' +
     '<div><div class="farm-task-main">' + t.instructions + extra + '</div>' +
@@ -1807,13 +1807,13 @@ function plantingCardHTML(p) {
   var sizeText = p.farmSizeAcres ? (' · ' + p.farmSizeAcres + ' acre' + (p.farmSizeAcres === 1 ? '' : 's')) : '';
   var body;
   if (!p.hasGuideContent) {
-    body = '<div class="farm-no-guide">📋 Detailed day-by-day guidance for ' + escChat(p.cropName) + ' is coming soon. In the meantime, try Ask AI for general advice.</div>';
+    body = '<div class="farm-no-guide"><svg class=ic aria-hidden=true><use href=#i-clipboard-list></use></svg> Detailed day-by-day guidance for ' + escChat(p.cropName) + ' is coming soon. In the meantime, try Ask AI for general advice.</div>';
   } else {
     var allTasks = p.currentTasks.concat(p.upcomingTasks);
     var canCalculate = allTasks.some(function(t){ return t.hasRate; });
     var sizePrompt = (!p.farmSizeAcres && canCalculate)
       ? '<div class="farm-size-prompt">' +
-          '<span>📏 Add your farm size to see exact fertilizer amounts</span>' +
+          '<span><svg class=ic aria-hidden=true><use href=#i-ruler></use></svg> Add your farm size to see exact fertilizer amounts</span>' +
           '<div class="farm-size-prompt-row">' +
             '<input type="number" min="0.1" step="0.1" placeholder="Acres" id="farmSizeInline' + p.id + '">' +
             '<button onclick="saveFarmSizeInline(' + p.id + ')">Save</button>' +
@@ -1826,7 +1826,7 @@ function plantingCardHTML(p) {
       sizePrompt +
       (p.currentTasks.length ? '<div class="farm-task-group-label">Due now</div>' + p.currentTasks.map(function(t){ return farmTaskLineHTML(t, false); }).join('') : '') +
       (p.upcomingTasks.length ? '<div class="farm-task-group-label">Coming up</div>' + p.upcomingTasks.map(function(t){ return farmTaskLineHTML(t, true); }).join('') : '') +
-      (p.stage.warnings && p.stage.warnings.length ? '<div class="farm-task-group-label">Watch for</div>' + p.stage.warnings.map(function(w){ return '<div class="farm-warning-line">⚠️ ' + w + '</div>'; }).join('') : '');
+      (p.stage.warnings && p.stage.warnings.length ? '<div class="farm-task-group-label">Watch for</div>' + p.stage.warnings.map(function(w){ return '<div class="farm-warning-line"><svg class=ic aria-hidden=true><use href=#i-triangle-alert></use></svg> ' + w + '</div>'; }).join('') : '');
   }
   return '<div class="farm-planting-card">' +
     '<div class="farm-planting-top">' +
@@ -1837,7 +1837,7 @@ function plantingCardHTML(p) {
     '</div>' +
     body +
     '<div class="farm-planting-actions">' +
-      '<button class="farm-mark-btn" onclick="advancePlantingStatus(' + p.id + ',\'harvested\')">✅ Mark Harvested</button>' +
+      '<button class="farm-mark-btn" onclick="advancePlantingStatus(' + p.id + ',\'harvested\')"><svg class=ic aria-hidden=true><use href=#i-circle-check></use></svg> Mark Harvested</button>' +
       '<button class="farm-mark-btn ghost" onclick="advancePlantingStatus(' + p.id + ',\'abandoned\')">✕ Remove</button>' +
     '</div>' +
   '</div>';
@@ -1846,7 +1846,7 @@ function plantingCardHTML(p) {
 function saveFarmSizeInline(plantingId) {
   var input = document.getElementById('farmSizeInline' + plantingId);
   var size = parseFloat(input.value);
-  if (!size || size <= 0) { showToast('⚠️ Please enter a valid farm size in acres'); return; }
+  if (!size || size <= 0) { showToast('Please enter a valid farm size in acres', 'warn'); return; }
   fetch('/api/trpc/planting.updateFarmSize', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -1855,11 +1855,11 @@ function saveFarmSizeInline(plantingId) {
   .then(function(r){ return r.json(); })
   .then(function(data) {
     if (data.error) throw new Error(trpcErrorMessage(data.error) || 'Could not save farm size');
-    showToast('📏 Farm size saved!');
+    showToast('Farm size saved!', 'success');
     renderFarmPage();
   })
   .catch(function(err) {
-    showToast('❌ ' + (err.message || 'Could not save farm size'));
+    showToast((err.message || 'Could not save farm size'), 'error');
   });
 }
 
@@ -1921,8 +1921,8 @@ function submitPlanting() {
   var date = (document.getElementById('farmPlantDate')||{}).value || '';
   var location = (document.getElementById('farmPlantLocation')||{}).value || '';
   var size = parseFloat((document.getElementById('farmPlantSize')||{}).value || '');
-  if (!crop) { showToast('⚠️ Please select a crop'); return; }
-  if (!date) { showToast('⚠️ Please pick a planting date'); return; }
+  if (!crop) { showToast('Please select a crop', 'warn'); return; }
+  if (!date) { showToast('Please pick a planting date', 'warn'); return; }
   var payload = { cropName: crop, plantingDate: new Date(date).toISOString(), location: location.trim() || undefined };
   if (size > 0) payload.farmSizeAcres = size;
   fetch('/api/trpc/planting.create', {
@@ -1933,14 +1933,14 @@ function submitPlanting() {
   .then(function(r){ return r.json(); })
   .then(function(data) {
     if (data.error) throw new Error(trpcErrorMessage(data.error) || 'Could not log this planting');
-    showToast('🌱 Planting logged!');
+    showToast('Planting logged!', 'success');
     document.getElementById('farmCropSelect').value = '';
     document.getElementById('farmPlantLocation').value = '';
     document.getElementById('farmPlantSize').value = '';
     renderFarmPage();
   })
   .catch(function(err) {
-    showToast('❌ ' + (err.message || 'Could not log this planting'));
+    showToast((err.message || 'Could not log this planting'), 'error');
   });
 }
 
@@ -1970,7 +1970,7 @@ function renderAccountPage() {
   if (boundarySummary) {
     if (CURRENT_USER.farmBoundary && CURRENT_USER.farmBoundary.length >= 3) {
       boundarySummary.style.display = '';
-      boundarySummary.innerHTML = '<div class="farm-boundary-tag">🗺️ Mapped — ' + CURRENT_USER.farmSizeAcres + ' acres traced</div>';
+      boundarySummary.innerHTML = '<div class="farm-boundary-tag"><svg class=ic aria-hidden=true><use href=#i-map></use></svg> Mapped — ' + CURRENT_USER.farmSizeAcres + ' acres traced</div>';
     } else {
       boundarySummary.style.display = 'none';
     }
@@ -1997,7 +1997,7 @@ function renderPremiumCard() {
   var active = isPremiumActive(CURRENT_USER);
   var activeActions = document.getElementById('premiumActiveActions');
   if (active) {
-    pill.textContent = '⭐ Premium';
+    pill.textContent = 'Premium';
     pill.className = 'premium-status-pill active';
     sub.textContent = CURRENT_USER.premiumExpiresAt
       ? 'Active until ' + new Date(CURRENT_USER.premiumExpiresAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) + '.'
@@ -2020,10 +2020,10 @@ function renderPremiumCard() {
     PREMIUM_PRICE_KES = (s && s.premiumMonthlyPriceKes) || null;
     if (PREMIUM_PRICE_KES) {
       sub.textContent = 'Unlock featured placement, farm analytics, and personalized AI recommendations.';
-      btn.textContent = '⭐ Go Premium — KSh ' + PREMIUM_PRICE_KES.toLocaleString() + '/month';
+      btn.textContent = 'Go Premium — KSh ' + PREMIUM_PRICE_KES.toLocaleString() + '/month';
     } else {
       sub.textContent = 'Premium is coming soon — check back for pricing.';
-      btn.textContent = '⭐ Go Premium (Coming Soon)';
+      btn.textContent = 'Go Premium (Coming Soon)';
       btn.disabled = true;
     }
   }).catch(function() {});
@@ -2041,12 +2041,12 @@ function openPremiumModal() {
     '<div class="mpesa-overlay" onclick="closePremiumModal()"></div>',
     '<div class="mpesa-sheet">',
       '<button class="auth-close" onclick="closePremiumModal()">✕</button>',
-      '<h2 class="auth-title">⭐ Go Premium</h2>',
+      '<h2 class="auth-title"><svg class=ic aria-hidden=true><use href=#i-star></use></svg> Go Premium</h2>',
       '<div class="mpesa-amount">KSh <strong>' + PREMIUM_PRICE_KES.toLocaleString() + '</strong><span style="font-size:12px;font-weight:600;color:var(--grey-text)"> /month</span></div>',
       '<div class="auth-field" style="margin-top:4px"><label>M-Pesa Phone Number</label>',
         '<input type="tel" id="premiumPhone" placeholder="e.g. 0712 345 678" value="' + escChat(knownPhone) + '" />',
       '</div>',
-      '<button class="auth-submit premium-pay-btn" onclick="initiatePremiumMpesa()">📲 Send M-Pesa Request</button>',
+      '<button class="auth-submit premium-pay-btn" onclick="initiatePremiumMpesa()"><svg class=ic aria-hidden=true><use href=#i-smartphone></use></svg> Send M-Pesa Request</button>',
       '<div id="premiumStatus" class="mpesa-status" style="display:none"></div>',
       '<p style="text-align:center;font-size:11px;color:var(--grey-text);margin-top:10px">Powered by Safaricom Daraja · Secure · Instant</p>',
     '</div>'
@@ -2076,7 +2076,7 @@ function openRatingModal(btn) {
     '<div class="mpesa-overlay" onclick="closeRatingModal()"></div>',
     '<div class="mpesa-sheet">',
       '<button class="auth-close" onclick="closeRatingModal()">✕</button>',
-      '<h2 class="auth-title">⭐ Rate ' + escChat(btn.dataset.revieweeName) + '</h2>',
+      '<h2 class="auth-title"><svg class=ic aria-hidden=true><use href=#i-star></use></svg> Rate ' + escChat(btn.dataset.revieweeName) + '</h2>',
       '<p class="auth-sub">How was your experience with this order?</p>',
       '<div class="rate-stars" id="rateStarsRow">' +
         [1, 2, 3, 4, 5].map(function(n) { return '<span class="rate-star" data-val="' + n + '" onclick="setRateStars(' + n + ')">☆</span>'; }).join('') +
@@ -2109,8 +2109,8 @@ function submitRating() {
   var orderId = Number(modal.dataset.orderId);
   var revieweeId = Number(modal.dataset.revieweeId);
   var review = (document.getElementById('rateReviewText') || {}).value || '';
-  if (!RATE_STARS_VALUE) { showToast('⚠️ Pick a star rating'); return; }
-  if (!review.trim()) { showToast('⚠️ Add a short review'); return; }
+  if (!RATE_STARS_VALUE) { showToast('Pick a star rating', 'warn'); return; }
+  if (!review.trim()) { showToast('Add a short review', 'warn'); return; }
 
   var btn = document.getElementById('rateSubmitBtn');
   btn.textContent = 'Submitting…'; btn.disabled = true;
@@ -2123,27 +2123,27 @@ function submitRating() {
   .then(function(d) {
     if (d.error) throw new Error(d.error.message || 'Could not submit review');
     closeRatingModal();
-    showToast('✅ Review submitted — thank you!');
+    showToast('Review submitted — thank you!', 'success');
     if (typeof renderOrdersPage === 'function') renderOrdersPage();
   })
   .catch(function(err) {
     btn.textContent = 'Submit Review'; btn.disabled = false;
-    showToast('❌ ' + (err.message || 'Could not submit review'));
+    showToast((err.message || 'Could not submit review'), 'error');
   });
 }
 
 function initiatePremiumMpesa() {
   var phone = (document.getElementById('premiumPhone')||{}).value||'';
-  if (!phone.trim()) { showToast('⚠️ Please enter your M-Pesa phone number'); return; }
+  if (!phone.trim()) { showToast('Please enter your M-Pesa phone number', 'warn'); return; }
 
   var btn = document.querySelector('.premium-pay-btn');
-  btn.textContent = '⏳ Sending request…';
+  btn.textContent = 'Sending request…';
   btn.disabled = true;
 
   var statusEl = document.getElementById('premiumStatus');
   statusEl.style.display = 'block';
   statusEl.className = 'mpesa-status pending';
-  statusEl.innerHTML = '📲 <strong>Check your phone</strong><br>Enter your M-Pesa PIN when prompted.';
+  statusEl.innerHTML = '<svg class=ic aria-hidden=true><use href=#i-smartphone></use></svg> <strong>Check your phone</strong><br>Enter your M-Pesa PIN when prompted.';
 
   fetch('/api/trpc/auth.startPremiumCheckout', {
     method: 'POST',
@@ -2154,14 +2154,14 @@ function initiatePremiumMpesa() {
   .then(function(data) {
     if (data.error) throw new Error(trpcErrorMessage(data.error) || 'STK Push failed');
     var result = data.result.data.json;
-    showToast('📲 M-Pesa prompt sent! Check your phone.');
+    showToast('M-Pesa prompt sent! Check your phone.', 'info');
     pollPremiumStatus(result.checkoutRequestId, 0);
   })
   .catch(function(err) {
-    btn.textContent = '📲 Send M-Pesa Request';
+    btn.textContent = 'Send M-Pesa Request';
     btn.disabled = false;
     statusEl.className = 'mpesa-status failed';
-    statusEl.innerHTML = '❌ <strong>Request failed:</strong> ' + (err.message || 'Please try again.');
+    statusEl.innerHTML = '<svg class=ic aria-hidden=true><use href=#i-circle-x></use></svg> <strong>Request failed:</strong> ' + (err.message || 'Please try again.');
   });
 }
 
@@ -2170,7 +2170,7 @@ function pollPremiumStatus(checkoutId, attempts) {
     var statusEl = document.getElementById('premiumStatus');
     if (statusEl) {
       statusEl.className = 'mpesa-status failed';
-      statusEl.innerHTML = '⏱ <strong>Timed out.</strong> Check your phone and try again.';
+      statusEl.innerHTML = '<svg class=ic aria-hidden=true><use href=#i-timer></use></svg> <strong>Timed out.</strong> Check your phone and try again.';
     }
     return;
   }
@@ -2185,22 +2185,22 @@ function pollPremiumStatus(checkoutId, attempts) {
 
       if (status === 'completed') {
         statusEl.className = 'mpesa-status completed';
-        statusEl.innerHTML = '✅ <strong>Payment confirmed!</strong><br>Welcome to Shamba Premium.';
-        showToast('⭐ You\'re now a Premium farmer!');
+        statusEl.innerHTML = '<svg class=ic aria-hidden=true><use href=#i-circle-check></use></svg> <strong>Payment confirmed!</strong><br>Welcome to Shamba Premium.';
+        showToast('You\'re now a Premium farmer!', 'success');
         setTimeout(function() {
           closePremiumModal();
           checkAuthState();
         }, 2500);
       } else if (status === 'failed') {
         statusEl.className = 'mpesa-status failed';
-        statusEl.innerHTML = '❌ <strong>Payment failed.</strong> Please try again.';
+        statusEl.innerHTML = '<svg class=ic aria-hidden=true><use href=#i-circle-x></use></svg> <strong>Payment failed.</strong> Please try again.';
         var btn = document.querySelector('.premium-pay-btn');
-        if (btn) { btn.textContent = '📲 Send M-Pesa Request'; btn.disabled = false; }
+        if (btn) { btn.textContent = 'Send M-Pesa Request'; btn.disabled = false; }
       } else if (status === 'cancelled') {
         statusEl.className = 'mpesa-status failed';
-        statusEl.innerHTML = '🚫 <strong>Cancelled.</strong> You cancelled the M-Pesa prompt.';
+        statusEl.innerHTML = '<svg class=ic aria-hidden=true><use href=#i-ban></use></svg> <strong>Cancelled.</strong> You cancelled the M-Pesa prompt.';
         var btn = document.querySelector('.premium-pay-btn');
-        if (btn) { btn.textContent = '📲 Send M-Pesa Request'; btn.disabled = false; }
+        if (btn) { btn.textContent = 'Send M-Pesa Request'; btn.disabled = false; }
       } else {
         pollPremiumStatus(checkoutId, attempts + 1);
       }
@@ -2273,7 +2273,7 @@ function renderRecommendationsPage() {
 function loadRecommendation(forceRefresh) {
   var content = document.getElementById('recsContent');
   var btn = document.getElementById('recsRefreshBtn');
-  content.innerHTML = '<p style="text-align:center;padding:20px;color:var(--grey-text)">✨ Thinking about your farm…</p>';
+  content.innerHTML = '<p style="text-align:center;padding:20px;color:var(--grey-text)"><svg class=ic aria-hidden=true><use href=#i-sparkles></use></svg> Thinking about your farm…</p>';
   if (btn) btn.disabled = true;
 
   fetch('/api/trpc/advisory.getRecommendation?input=' + encodeURIComponent(JSON.stringify({ json: { lang: CHAT_LANG || 'en', refresh: !!forceRefresh } })))
@@ -2282,12 +2282,12 @@ function loadRecommendation(forceRefresh) {
       if (data.error) throw new Error(trpcErrorMessage(data.error) || 'Could not load your recommendation');
       var r = data.result.data.json;
       content.innerHTML =
-        (r.cropsContext ? '<span class="rec-crop-tag">🌾 Based on: ' + escChat(r.cropsContext) + '</span>' : '') +
+        (r.cropsContext ? '<span class="rec-crop-tag"><svg class=ic aria-hidden=true><use href=#i-wheat></use></svg> Based on: ' + escChat(r.cropsContext) + '</span>' : '') +
         '<div class="rec-text">' + escChat(r.text) + '</div>' +
         '<div class="rec-meta">Generated ' + new Date(r.generatedAt).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) + '</div>';
     })
     .catch(function(err) {
-      content.innerHTML = '<p style="text-align:center;padding:20px;color:var(--grey-text)">❌ ' + (err.message || 'Could not load your recommendation') + '</p>';
+      content.innerHTML = '<p style="text-align:center;padding:20px;color:var(--grey-text)"><svg class=ic aria-hidden=true><use href=#i-circle-x></use></svg> ' + (err.message || 'Could not load your recommendation') + '</p>';
     })
     .finally(function() {
       if (btn) btn.disabled = false;
@@ -2329,7 +2329,7 @@ function afmDistanceMeters(a, b) {
 }
 
 function openAddFarmModal() {
-  if (!CURRENT_USER) { showToast('👤 Please sign in first'); return; }
+  if (!CURRENT_USER) { showToast('Please sign in first', 'info'); return; }
   document.getElementById('addFarmOverlay').classList.add('open');
   document.getElementById('addFarmModal').classList.add('open');
   afmGoToIntro();
@@ -2434,9 +2434,9 @@ function afmToggleWalk() {
     if (AFM_POINTS.length >= 3) document.getElementById('afmFinishWalkBtn').style.display = '';
     return;
   }
-  if (!navigator.geolocation) { showToast('⚠️ GPS is not available on this device'); return; }
+  if (!navigator.geolocation) { showToast('GPS is not available on this device', 'warn'); return; }
   AFM_WALKING = true;
-  document.getElementById('afmWalkToggleBtn').textContent = '⏸ Pause Walking';
+  document.getElementById('afmWalkToggleBtn').textContent = 'Pause Walking';
   AFM_WALK_WATCH_ID = navigator.geolocation.watchPosition(
     function(pos) {
       var next = { lat: pos.coords.latitude, lng: pos.coords.longitude };
@@ -2449,7 +2449,7 @@ function afmToggleWalk() {
       }
     },
     function() {
-      showToast('⚠️ Could not get your location — check GPS/location permissions');
+      showToast('Could not get your location — check GPS/location permissions', 'warn');
       afmStopWalkWatch();
       document.getElementById('afmWalkToggleBtn').textContent = '▶ Start Walking';
     },
@@ -2477,7 +2477,7 @@ function afmUpdateWalkInfo() {
 }
 
 function afmFinishBoundary() {
-  if (AFM_POINTS.length < 3) { showToast('⚠️ Need at least 3 points to trace a boundary'); return; }
+  if (AFM_POINTS.length < 3) { showToast('Need at least 3 points to trace a boundary', 'warn'); return; }
   afmStopWalkWatch();
   fetch('/api/trpc/auth.updateFarmBoundary', {
     method: 'POST',
@@ -2489,19 +2489,19 @@ function afmFinishBoundary() {
     if (data.error) throw new Error(trpcErrorMessage(data.error) || 'Could not save your farm boundary');
     var result = data.result.data.json;
     if (CURRENT_USER) { CURRENT_USER.farmBoundary = AFM_POINTS.slice(); CURRENT_USER.farmSizeAcres = result.acres; }
-    showToast('🗺️ Farm mapped — ' + result.acres + ' acres');
+    showToast('Farm mapped — ' + result.acres + ' acres', 'success');
     closeAddFarmModal();
     if (typeof renderAccountPage === 'function') renderAccountPage();
   })
   .catch(function(err) {
-    showToast('❌ ' + (err.message || 'Could not save your farm boundary'));
+    showToast((err.message || 'Could not save your farm boundary'), 'error');
   });
 }
 
 function saveAccountFarmSize() {
   var input = document.getElementById('acctFarmSize');
   var size = parseFloat(input.value);
-  if (!size || size <= 0) { showToast('⚠️ Please enter a valid farm size in acres'); return; }
+  if (!size || size <= 0) { showToast('Please enter a valid farm size in acres', 'warn'); return; }
   fetch('/api/trpc/auth.updateFarmSize', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -2511,10 +2511,10 @@ function saveAccountFarmSize() {
   .then(function(data) {
     if (data.error) throw new Error(trpcErrorMessage(data.error) || 'Could not save farm size');
     if (CURRENT_USER) CURRENT_USER.farmSizeAcres = size;
-    showToast('📏 Farm size saved!');
+    showToast('Farm size saved!', 'success');
   })
   .catch(function(err) {
-    showToast('❌ ' + (err.message || 'Could not save farm size'));
+    showToast((err.message || 'Could not save farm size'), 'error');
   });
 }
 
@@ -2527,11 +2527,11 @@ function advancePlantingStatus(plantingId, status) {
   .then(function(r){ return r.json(); })
   .then(function(data) {
     if (data.error) throw new Error(trpcErrorMessage(data.error) || 'Could not update this planting');
-    showToast(status === 'harvested' ? '✅ Marked as harvested' : '🗑️ Removed from your active list');
+    showToast(status === 'harvested' ? 'Marked as harvested' : 'Removed from your active list', 'success');
     renderFarmPage();
   })
   .catch(function(err) {
-    showToast('❌ ' + (err.message || 'Could not update this planting'));
+    showToast((err.message || 'Could not update this planting'), 'error');
   });
 }
 
@@ -2567,15 +2567,15 @@ function announcementCardHTML(a) {
   var footHTML;
   if (isEvent) {
     var metaBits = [];
-    if (a.eventDate) metaBits.push('📅 ' + formatEventDate(a.eventDate));
-    if (a.eventLocation) metaBits.push('📍 ' + escChat(a.eventLocation));
+    if (a.eventDate) metaBits.push('<svg class=ic aria-hidden=true><use href=#i-calendar></use></svg> ' + formatEventDate(a.eventDate));
+    if (a.eventLocation) metaBits.push('<svg class=ic aria-hidden=true><use href=#i-map-pin></use></svg> ' + escChat(a.eventLocation));
     footHTML = '<div class="blog-card-foot"><span class="d">' + metaBits.join(' · ') + '</span></div>';
   } else {
     footHTML = '<div class="blog-card-foot"><span class="d"></span>' + (a.ctaUrl ? '<span class="read-tag">' + escChat(a.ctaLabel || 'Learn More') + ' →</span>' : '') + '</div>';
   }
   var clickable = !isEvent && a.ctaUrl;
   return '<div class="blog-card"' + (clickable ? ' data-cta-url="' + escChat(a.ctaUrl) + '" onclick="openAnnouncementCta(this)"' : ' style="cursor:default"') + '>' +
-    '<div class="blog-card-img"><span class="bc-emoji">' + (isEvent ? '📅' : '🧪') + '</span>' + imgHTML + '</div>' +
+    '<div class="blog-card-img"><span class="bc-emoji">' + (isEvent ? '<svg class=ic aria-hidden=true><use href=#i-calendar></use></svg>' : '<svg class=ic aria-hidden=true><use href=#i-flask-conical></use></svg>') + '</span>' + imgHTML + '</div>' +
     '<div class="blog-card-body">' +
       '<span class="blog-card-cat">' + escChat(catLabel) + '</span>' +
       '<h3>' + escChat(a.title) + '</h3>' +
@@ -2727,12 +2727,12 @@ function loadAlertCropOptions() {
 }
 
 function submitPriceAlert() {
-  if (!CURRENT_USER) { showToast('👤 Please sign in first'); return; }
+  if (!CURRENT_USER) { showToast('Please sign in first', 'info'); return; }
   var cropName = (document.getElementById('alertCrop')||{}).value;
   var condition = (document.getElementById('alertCondition')||{}).value;
   var targetPrice = Number((document.getElementById('alertPrice')||{}).value);
-  if (!cropName) { showToast('⚠️ Choose a crop'); return; }
-  if (!targetPrice || targetPrice <= 0) { showToast('⚠️ Enter a target price'); return; }
+  if (!cropName) { showToast('Choose a crop', 'warn'); return; }
+  if (!targetPrice || targetPrice <= 0) { showToast('Enter a target price', 'warn'); return; }
   fetch('/api/trpc/prices.createAlert', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -2742,10 +2742,10 @@ function submitPriceAlert() {
   .then(function(d) {
     if (d.error) throw new Error(d.error.message || 'Could not set alert');
     document.getElementById('alertPrice').value = '';
-    showToast('🔔 Alert set — we\'ll text you');
+    showToast('Alert set — we\'ll text you', 'success');
     loadMyAlerts();
   })
-  .catch(function(err) { showToast('❌ ' + (err.message || 'Could not set alert')); });
+  .catch(function(err) { showToast((err.message || 'Could not set alert'), 'error'); });
 }
 
 function loadMyAlerts() {
@@ -2778,13 +2778,18 @@ function deletePriceAlertBtn(btn) {
     if (d.error) throw new Error(d.error.message || 'Could not remove alert');
     loadMyAlerts();
   })
-  .catch(function(err) { showToast('❌ ' + (err.message || 'Could not remove alert')); });
+  .catch(function(err) { showToast((err.message || 'Could not remove alert'), 'error'); });
 }
 
-function showToast(msg) {
+var TOAST_ICONS = {"error": "circle-x", "warn": "triangle-alert", "success": "circle-check", "loading": "loader-circle", "info": "info"};
+function showToast(msg, kind) {
   var t = document.getElementById('toast');
   if (!t) return;
-  t.textContent = msg; t.classList.add('show');
+  t.innerHTML = '';
+  var name = TOAST_ICONS[kind];
+  if (name) t.insertAdjacentHTML('beforeend', '<svg class="ic toast-ic toast-' + kind + (kind === 'loading' ? ' ic-spin' : '') + '" aria-hidden="true"><use href="#i-' + name + '"></use></svg>');
+  var span = document.createElement('span'); span.textContent = msg; t.appendChild(span);
+  t.classList.add('show');
   setTimeout(function(){t.classList.remove('show');}, 2600);
 }
 
