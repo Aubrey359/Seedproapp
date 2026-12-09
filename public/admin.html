@@ -96,7 +96,39 @@
     .panel-search{ border:1px solid var(--line); border-radius:8px; padding:6px 11px; font-size:13px; font-family:inherit; width:220px; max-width:46vw; }
     .panel-search:focus{ outline:none; border-color:var(--green3); }
     .mini{ display:grid; grid-template-columns:1fr 1fr; gap:16px; }
-    @media(max-width:760px){ .mini{ grid-template-columns:1fr; } .sidebar{ width:64px; } .sb-logo b,.sb-logo span,.nav-item span:not(.nav-ico),.sb-foot{ display:none; } .nav-item{ justify-content:center; } }
+    /* Phones: the sidebar becomes a swipeable tab strip at the top. */
+    @media(max-width:760px){
+      .mini{ grid-template-columns:1fr; }
+      .shell{ flex-direction:column; }
+      .sidebar{ width:100%; height:auto; flex-direction:row; align-items:center; gap:4px; padding:8px 10px; overflow-x:auto; overflow-y:hidden; position:sticky; top:0; z-index:20; scrollbar-width:none; -webkit-overflow-scrolling:touch; }
+      .sidebar::-webkit-scrollbar{ display:none; }
+      .sb-logo{ padding:0 6px 0 0; flex-shrink:0; }
+      .sb-logo img{ width:30px; height:30px; border-radius:8px; }
+      .sb-logo div,.sb-foot{ display:none; }
+      .nav-item{ width:auto; flex-shrink:0; white-space:nowrap; padding:8px 12px; font-size:13px; gap:6px; border-radius:100px; }
+      .nav-item.active{ box-shadow:none; }
+      .nav-ico{ width:auto; }
+      .nav-ico .ic{ width:16px; height:16px; }
+      .topbar{ position:static; padding:10px 12px; gap:8px; flex-wrap:wrap; }
+      .topbar h2{ font-size:16px; }
+      .topbar .right{ gap:6px; }
+      .pill{ font-size:10px; padding:3px 8px; }
+      .btn-ghost{ padding:6px 9px; font-size:12px; }
+      .content{ padding:12px 10px 50px; }
+      .cards{ grid-template-columns:1fr 1fr; gap:10px; margin-bottom:16px; }
+      .stat{ padding:12px 13px; }
+      .stat .val{ font-size:21px; }
+      .panel{ border-radius:12px; margin-bottom:14px; }
+      .panel-h{ padding:12px 13px; font-size:14px; flex-wrap:wrap; gap:8px; }
+      .panel-search{ width:100%; max-width:none; }
+      th,td{ padding:9px 10px; }
+      table{ font-size:12.5px; }
+      .cell-input,.settings-input{ max-width:100%; }
+      .settings-form{ padding:13px; }
+      .msg .bub{ max-width:92%; }
+      .toast{ left:12px; right:12px; bottom:14px; text-align:center; }
+      .login-card{ width:calc(100vw - 32px); padding:26px 20px; }
+    }
     .toast{ position:fixed; bottom:22px; right:22px; background:var(--dark); color:#fff; padding:12px 18px; border-radius:10px; font-size:13px; font-weight:800; box-shadow:0 10px 30px rgba(0,0,0,.28); opacity:0; transform:translateY(12px); transition:all .25s; z-index:100; pointer-events:none; }
     .toast.show{ opacity:1; transform:translateY(0); }
     .toast.err{ background:#c62828; }
@@ -259,8 +291,13 @@
 
     function nav(sec){
       SECTION = sec;
-      document.querySelectorAll('.nav-item').forEach(function(b){ b.classList.toggle('active', b.dataset.sec===sec); });
+      document.querySelectorAll('.nav-item').forEach(function(b){
+        b.classList.toggle('active', b.dataset.sec===sec);
+        // On phones the menu is a sideways strip: bring the chosen tab into view.
+        if (b.dataset.sec===sec && window.innerWidth <= 760) b.scrollIntoView({ block:'nearest', inline:'center', behavior:'smooth' });
+      });
       document.getElementById('secTitle').textContent = TITLES[sec];
+      if (window.innerWidth <= 760) window.scrollTo(0, 0);
       refresh();
     }
     function refresh(){
@@ -893,7 +930,7 @@
           ? '<span class="tag t-green">connected</span> via '+esc(bot.provider||'?')+' '+(bot.number?('('+esc(bot.number)+')'):'')
           : '<span class="tag t-amber">simulator mode</span> — set WHATSAPP_PROVIDER + WHATSAPP_TOKEN in .env and point your webhook at <code>/api/whatsapp/webhook</code> to go live';
         var botCard = '<div class="panel"><div class="panel-h">Bot status</div><div style="padding:16px 18px">'+status+
-          '<div class="muted" style="margin-top:8px;font-size:12px">The SELL flow is live (SELL → crates → location → price → publishes a real listing). Test it below; real conversations appear under Conversations.</div></div></div>';
+          '<div class="muted" style="margin-top:8px;font-size:12px">The SELL flow is live (SELL → crop → type → quantity → location → price, e.g. "3 for 50" → publishes a real listing). Test it below; real conversations appear under Conversations.</div></div></div>';
         if (!d.dbConnected) return setView(botCard + dbBanner() + simPanel());
         var rows = (d.conversations||[]).map(function(x){
           return '<tr><td><b>'+esc(x.name||('user #'+x.userId))+'</b></td><td>'+esc(x.phone||'—')+'</td><td>'+x.messages+'</td><td class="muted">'+esc((x.lastMessage||'').slice(0,60))+'</td><td>'+when(x.lastAt)+'</td><td><button class="act line" onclick="viewConvo('+x.userId+')">View</button></td></tr>';
