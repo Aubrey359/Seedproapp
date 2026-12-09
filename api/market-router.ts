@@ -3,7 +3,7 @@ import { TRPCError } from "@trpc/server";
 import { createRouter, publicQuery, authedQuery } from "./middleware";
 import { listings, orders, crops, users, ratings, nextSeq, omitMongo, mpesaPayments, paypalPayments, pesapalPayments } from "@db/schema";
 import { CURRENCY } from "@contracts/kenya";
-import { findOrCreateFarmerByPhone } from "./lib/identity";
+import { findOrCreateFarmerByPhone, normalizeKenyanPhone, isKenyanMobile } from "./lib/identity";
 import { alertBuyersOfListing } from "./whatsapp/notify";
 import { isPremiumActive } from "./lib/premium";
 
@@ -282,8 +282,23 @@ export const marketRouter = createRouter({
           .optional(),
       }),
     )
-    .mutation(async ({ input }) => {
-      const farmer = await findOrCreateFarmerByPhone(input.farmerPhone, input.farmerName);
+    .mutation(async ({ ctx, input }) => {
+      // Signed in (e.g. with Google)? File the listing under that account so
+      // it shows in their My Account/orders, and use the number typed here as
+      // their WhatsApp contact if they haven't saved one yet. Signed out, the
+      // phone number identifies the farmer, as before.
+      let farmer: any;
+      if (ctx.user) {
+        farmer = ctx.user;
+        const updates: Record<string, unknown> = {};
+        const typed = normalizeKenyanPhone(input.farmerPhone);
+        if (!farmer.phone && isKenyanMobile(typed)) updates.phone = typed;
+        if (!farmer.name && input.farmerName.trim()) updates.name = input.farmerName.trim();
+        if (farmer.userType !== "farmer") updates.userType = "farmer";
+        if (Object.keys(updates).length) await users.updateOne({ id: farmer.id }, { $set: updates });
+      } else {
+        farmer = await findOrCreateFarmerByPhone(input.farmerPhone, input.farmerName);
+      }
       const crop: any = await crops.findOne({ name: input.cropName }).lean();
       const id = await nextSeq("listings");
 

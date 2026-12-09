@@ -2054,3 +2054,14 @@ button .ic, .btn .ic, label .ic, h1 .ic, h2 .ic, h3 .ic, .section-title .ic { ma
 .toast-error   { color: #F87171; }
 .toast-warn    { color: #FBBF24; }
 .toast-loading, .toast-info { color: currentColor; opacity: .85; }
+
+/* Sign-in note + WhatsApp number (prompt and My Account) */
+.auth-note { text-align:center; font-size:12px; color:var(--grey-text); margin-top:12px; font-family:'Nunito',sans-serif; }
+.auth-logo-wa { color:#fff; }
+.auth-logo-wa .ic { width:28px; height:28px; }
+#waNumModal { display:none; position:fixed; inset:0; z-index:2000; }
+#waNumModal.open { display:block; }
+.acct-wa-row { display:flex; gap:8px; }
+.acct-wa-row input { flex:1; min-width:0; }
+.acct-wa-row .btn-primary { flex-shrink:0; height:auto; padding:0 18px; justify-content:center; }
+.acct-wa-hint { display:block; margin-top:6px; font-size:12px; color:var(--grey-text); }

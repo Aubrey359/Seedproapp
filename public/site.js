@@ -1133,15 +1133,18 @@ function enterApp() {
         '<path d="M12 13c0-4.5 3.5-7 8-7 0 4.5-3.5 7-8 7z" fill="rgba(255,255,255,.75)"/>' +
       '</svg></div>',
       '<h2 class="auth-title">Welcome to Shamba Sokoni</h2>',
-      '<p class="auth-sub">Kenya\'s #1 Farm Marketplace</p>',
-      /* STEP 1: phone */
+      '<p class="auth-sub" id="authSub">Kenya\'s #1 Farm Marketplace</p>',
+      /* STEP 1: Google (or, if Google can't load, phone + code) */
       '<div id="auth-step-phone">',
+        '<p class="auth-sub" id="authLoadingNote">Loading sign-in…</p>',
+        '<div id="authPhoneFields" style="display:none">',
         '<div class="auth-field"><label>Phone Number</label><input type="tel" id="authPhone" placeholder="e.g. 0712 345 678" /></div>',
         '<button class="auth-submit" id="authSendBtn" onclick="requestOtpCode(\'sms\')">' + SMS_BTN_HTML + '</button>',
         '<button class="auth-submit auth-submit-wa" id="authWaBtn" style="display:none" onclick="requestOtpCode(\'whatsapp\')">' + WA_BTN_HTML + '</button>',
+        '</div>',
         '<div id="authGoogleWrap" style="display:none">',
-          '<div class="auth-or"><span>or</span></div>',
           '<div id="authGoogleBtn" class="auth-google-btn"></div>',
+          '<p class="auth-note">After signing in you can add your WhatsApp number so buyers can reach you.</p>',
         '</div>',
       '</div>',
       /* STEP 2: code */
@@ -1172,8 +1175,19 @@ function loadOtpChannels() {
       if (waBtn) waBtn.style.display = _waOtpAvailable ? '' : 'none';
       renderResendRow();
       if (c && c.googleClientId) initGoogleSignIn(c.googleClientId);
+      else showPhoneSignIn();
     })
-    .catch(function() {});
+    .catch(showPhoneSignIn);
+}
+
+// Google sign-in is the main way in. The phone + code form is only shown
+// when Google isn't configured or its button can't load (e.g. blocked by
+// the browser), so nobody is ever left without a way to sign in.
+function showPhoneSignIn() {
+  var note = document.getElementById('authLoadingNote');
+  var fields = document.getElementById('authPhoneFields');
+  if (note) note.style.display = 'none';
+  if (fields) fields.style.display = '';
 }
 
 /* ── Sign in with Google ─────────────────────────────────────
@@ -1202,6 +1216,10 @@ function initGoogleSignIn(clientId) {
     if (!wrap || !target) return;
     google.accounts.id.initialize({ client_id: clientId, callback: handleGoogleCredential, ux_mode: 'popup' });
     wrap.style.display = '';
+    var note = document.getElementById('authLoadingNote');
+    if (note) note.style.display = 'none';
+    var sub = document.getElementById('authSub');
+    if (sub) sub.textContent = 'Sign in with your Google account to continue';
     target.innerHTML = '';
     var dark = document.documentElement.getAttribute('data-theme') === 'dark';
     google.accounts.id.renderButton(target, {
@@ -1209,7 +1227,7 @@ function initGoogleSignIn(clientId) {
       shape: 'pill', text: 'continue_with', logo_alignment: 'center',
       width: Math.min(400, Math.max(200, target.offsetWidth || 320)),
     });
-  }).catch(function() { /* button just stays hidden; phone sign-in still works */ });
+  }).catch(showPhoneSignIn);
 }
 
 function handleGoogleCredential(response) {
@@ -1224,8 +1242,10 @@ function handleGoogleCredential(response) {
   .then(function(data) {
     if (data.error) throw new Error(trpcErrorMessage(data.error) || 'Google sign-in failed');
     closeAuth();
-    checkAuthState();
-    showToast('Welcome to Shamba Sokoni!', 'success');
+    checkAuthState().then(function() {
+      if (CURRENT_USER && !CURRENT_USER.phone) openWhatsappPrompt();
+      else showToast('Welcome to Shamba Sokoni!', 'success');
+    });
   })
   .catch(function(err) { showToast((err.message || 'Google sign-in failed'), 'error'); });
 }
@@ -1368,6 +1388,7 @@ function checkAuthState() {
     .then(function(d) {
       CURRENT_USER = (d && d.result && d.result.data && d.result.data.json) || null;
       refreshActivePageForAuth();
+      prefillSellForm();
     })
     .catch(function() { CURRENT_USER = null; renderAuthState(); });
 }
@@ -1960,7 +1981,9 @@ function renderAccountPage() {
   var phoneEl = document.getElementById('acctPhone');
   var locEl = document.getElementById('acctLocation');
   if (nameEl) nameEl.textContent = CURRENT_USER.name || '—';
-  if (phoneEl) phoneEl.textContent = CURRENT_USER.phone || '—';
+  if (phoneEl) phoneEl.textContent = CURRENT_USER.email || CURRENT_USER.phone || '—';
+  var waEl = document.getElementById('acctWhatsapp');
+  if (waEl && document.activeElement !== waEl) waEl.value = CURRENT_USER.phone || '';
   if (locEl) locEl.textContent = CURRENT_USER.location || '—';
 
   var sizeInput = document.getElementById('acctFarmSize');
@@ -2793,6 +2816,66 @@ function showToast(msg, kind) {
   setTimeout(function(){t.classList.remove('show');}, 2600);
 }
 
+
+/* ── WHATSAPP NUMBER ─────────────────────────────────────────
+   Google sign-in gives no phone number, so we ask for one right after
+   sign-in (skippable) and let people change it in My Account. */
+function openWhatsappPrompt() {
+  var m = document.getElementById('waNumModal');
+  if (!m) {
+    m = document.createElement('div');
+    m.id = 'waNumModal';
+    m.innerHTML = [
+      '<div class="auth-overlay" onclick="closeWhatsappPrompt()"></div>',
+      '<div class="auth-sheet">',
+        '<button class="auth-close" onclick="closeWhatsappPrompt()">✕</button>',
+        '<div class="auth-logo auth-logo-wa"><svg class="ic" aria-hidden="true"><use href="#i-message-circle"></use></svg></div>',
+        '<h2 class="auth-title">Add your WhatsApp number</h2>',
+        '<p class="auth-sub">Buyers and farmers use it to reach you about produce and orders. You can change it any time in My Account.</p>',
+        '<div class="auth-field"><label>WhatsApp Number</label><input type="tel" id="waNumInput" placeholder="e.g. 0712 345 678" onkeydown="if(event.key===\'Enter\')saveWhatsappNumber(\'waNumInput\')" /></div>',
+        '<button class="auth-submit" id="waNumSaveBtn" onclick="saveWhatsappNumber(\'waNumInput\')">Save Number</button>',
+        '<div class="auth-forgot" onclick="closeWhatsappPrompt()">Skip for now</div>',
+      '</div>'
+    ].join('');
+    document.body.appendChild(m);
+  }
+  requestAnimationFrame(function(){ m.classList.add('open'); });
+}
+
+function closeWhatsappPrompt() {
+  var m = document.getElementById('waNumModal');
+  if (m) m.classList.remove('open');
+}
+
+function saveWhatsappNumber(inputId) {
+  var input = document.getElementById(inputId);
+  var phone = input ? input.value.trim() : '';
+  if (!phone) { showToast('Please enter your WhatsApp number', 'warn'); return; }
+  fetch('/api/trpc/auth.updatePhone', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ json: { phone: phone } })
+  })
+  .then(function(r){ return r.json(); })
+  .then(function(d) {
+    if (d.error) throw new Error(trpcErrorMessage(d.error) || 'Could not save your number');
+    var res = (d.result && d.result.data && d.result.data.json) || {};
+    if (CURRENT_USER) CURRENT_USER.phone = res.phone;
+    closeWhatsappPrompt();
+    refreshActivePageForAuth();
+    prefillSellForm();
+    showToast('WhatsApp number saved', 'success');
+  })
+  .catch(function(err) { showToast(err.message || 'Could not save your number', 'error'); });
+}
+
+// Signed-in farmers shouldn't retype their name and number on the Sell form.
+function prefillSellForm() {
+  if (!CURRENT_USER) return;
+  var n = document.getElementById('fName'), p = document.getElementById('fPhone');
+  if (n && !n.value && CURRENT_USER.name) n.value = CURRENT_USER.name;
+  if (p && !p.value && CURRENT_USER.phone) p.value = CURRENT_USER.phone;
+}
 
 /* ── HOME: live stats + prices (real data only, nothing hard-coded) ── */
 function shortKes(n) {

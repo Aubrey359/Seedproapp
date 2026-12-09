@@ -5,7 +5,10 @@ import { users, nextSeq } from "@db/schema";
 
 export async function findOrCreateFarmerByPhone(phone: string, name?: string, userType?: string): Promise<any> {
   const type = userType && ["farmer", "buyer", "aggregator"].includes(userType) ? userType : undefined;
-  let user: any = await users.findOne({ phone }).lean();
+  // Oldest account first: a number can also be saved on a Google account
+  // (as its WhatsApp contact), and that must never redirect the original
+  // phone-based account's future listings or bot messages elsewhere.
+  let user: any = await users.findOne({ phone }).sort({ id: 1 }).lean();
   if (!user) {
     const id = await nextSeq("users");
     const created = await users.create({
@@ -27,3 +30,16 @@ export async function findOrCreateFarmerByPhone(phone: string, name?: string, us
   }
   return user;
 }
+
+// Kenyan numbers arrive as 0712…, 254712…, +254712… or 712… — normalise to
+// +254… so they're stored one way and are a valid WhatsApp address.
+export function normalizeKenyanPhone(raw: string): string {
+  const digits = raw.replace(/[^\d+]/g, "");
+  if (digits.startsWith("+254")) return digits;
+  if (digits.startsWith("254")) return "+" + digits;
+  if (digits.startsWith("0")) return "+254" + digits.slice(1);
+  if (/^[17]\d{8}$/.test(digits)) return "+254" + digits;
+  return digits.startsWith("+") ? digits : "+" + digits;
+}
+
+export const isKenyanMobile = (phone: string) => /^\+254[17]\d{8}$/.test(phone);

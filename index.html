@@ -582,7 +582,12 @@
     <div class="farm-log-card">
       <div class="farm-log-title">Profile</div>
       <div class="account-info-row"><span>Name</span><strong id="acctName">—</strong></div>
-      <div class="account-info-row"><span>Phone</span><strong id="acctPhone">—</strong></div>
+      <div class="account-info-row"><span>Signed in as</span><strong id="acctPhone">—</strong></div>
+      <div class="auth-field" style="margin-top:12px"><label>WhatsApp Number</label>
+        <div class="acct-wa-row"><input type="tel" id="acctWhatsapp" placeholder="e.g. 0712 345 678" />
+        <button class="btn-primary" onclick="saveWhatsappNumber('acctWhatsapp')">Save</button></div>
+        <small class="acct-wa-hint">Buyers and farmers use this to reach you on WhatsApp.</small>
+      </div>
       <div class="account-info-row"><span>Location</span><strong id="acctLocation">—</strong></div>
     </div>
 
@@ -1746,7 +1751,7 @@ function submitListing() {
   })
   .then(function(r){ return r.json(); })
   .then(function(data) {
-    if (data.error) throw new Error(data.error.message || 'Could not publish listing');
+    if (data.error) throw new Error(trpcErrorMessage(data.error) || 'Could not publish listing');
     try { sessionStorage.removeItem(PENDING_PHOTO_KEY); } catch (e) {}
     document.getElementById('successOverlay').classList.add('show');
     if (typeof loadProducts === 'function') loadProducts(); // refresh Shop/Home with the new live listing
@@ -1754,7 +1759,7 @@ function submitListing() {
   .catch(function(err) {
     btn.textContent = "Publish Listing — It's Free!";
     btn.disabled = false;
-    showToast('' + (err.message || 'Could not publish listing. Please try again.'), 'error');
+    showToast(err.message || 'Could not publish listing. Please try again.', 'error');
     console.error('Publish listing error:', err);
   });
 }

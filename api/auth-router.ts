@@ -6,7 +6,7 @@ import { Session } from "@contracts/constants";
 import { getSessionCookieOptions } from "./lib/cookies";
 import { createRouter, authedQuery, publicQuery } from "./middleware";
 import { otpCodes, users, mpesaPayments, siteSettings, nextSeq } from "@db/schema";
-import { findOrCreateFarmerByPhone } from "./lib/identity";
+import { findOrCreateFarmerByPhone, normalizeKenyanPhone, isKenyanMobile } from "./lib/identity";
 import { sendWhatsAppOtp, sendSmsDetailed, isWhatsAppConfigured } from "./whatsapp/send";
 import { signSessionToken } from "./kimi/session";
 import { stkPush, normalizePhone as normalizeMpesaPhone } from "./lib/mpesa";
@@ -23,20 +23,7 @@ function hashCode(code: string): string {
   return createHash("sha256").update(code).digest("hex");
 }
 
-// Kenyan numbers arrive as 0712…, 254712…, or +254712… depending on where the
-// form is used — normalize to +254… so a request/verify pair always matches
-// and so it's a deliverable WhatsApp address.
-function normalizePhone(raw: string): string {
-  const digits = raw.replace(/[^\d+]/g, "");
-  if (digits.startsWith("+254")) return digits;
-  if (digits.startsWith("254")) return "+" + digits;
-  if (digits.startsWith("0")) return "+254" + digits.slice(1);
-  // 9 digits with no leading 0 (712345678 / 112345678): a Kenyan number typed
-  // without its trunk prefix. Previously this became "+712345678", which no
-  // network delivers to.
-  if (/^[17]\d{8}$/.test(digits)) return "+254" + digits;
-  return digits.startsWith("+") ? digits : "+" + digits;
-}
+const normalizePhone = normalizeKenyanPhone;
 
 function setSessionCookie(ctx: { req: Request; resHeaders: Headers }, token: string, maxAgeSeconds: number) {
   const opts = getSessionCookieOptions(ctx.req.headers);
@@ -183,6 +170,21 @@ export const authRouter = createRouter({
     setSessionCookie(ctx, "", 0);
     return { success: true };
   }),
+
+  // The WhatsApp number buyers and farmers use to reach this person. Google
+  // sign-in gives no phone number, so it's asked for after sign-in and can
+  // be changed in My Account. Not verified by code (SMS can't reach
+  // Safaricom yet), same as the number typed into the Sell form.
+  updatePhone: authedQuery
+    .input(z.object({ phone: z.string().min(9).max(20) }))
+    .mutation(async ({ ctx, input }) => {
+      const phone = normalizeKenyanPhone(input.phone);
+      if (!isKenyanMobile(phone)) {
+        throw new TRPCError({ code: "BAD_REQUEST", message: "Enter a valid Kenyan mobile number, e.g. 0712 345 678" });
+      }
+      await users.updateOne({ id: ctx.user.id }, { $set: { phone } });
+      return { phone };
+    }),
 
   // A farmer's general plot size, separate from planting.updateFarmSize
   // (which corrects the size on one specific planting). Set here once in
