@@ -2110,3 +2110,9 @@ html[data-theme="dark"] .verify-no { background:rgba(231,76,60,.14); color:#f5c6
 .verify-form .auth-field { margin-bottom:12px; }
 .verify-form input[type=file] { height:auto; padding:8px; }
 .verify-ref-title { font-family:'Nunito',sans-serif; font-weight:900; font-size:13.5px; margin:16px 0 8px; }
+
+/* ── Seller Terms agreement checkbox ── */
+.terms-check { display:flex; gap:10px; align-items:flex-start; font-size:12.5px; line-height:1.45; color:var(--text); margin:6px 0 14px; cursor:pointer; }
+.terms-check input { width:18px; height:18px; margin:1px 0 0; flex-shrink:0; accent-color: var(--green, #16A863); }
+.terms-check a { color: var(--green-dark, #0E6B3D); font-weight:700; }
+html[data-theme="dark"] .terms-check a { color:#6FF0AE; }

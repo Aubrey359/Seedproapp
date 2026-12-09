@@ -24,7 +24,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&family=Lato:wght@400;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
-  <link rel="stylesheet" href="/site.css?v=20261209d" />
+  <link rel="stylesheet" href="/site.css?v=20261209e" />
   <style>
     .page { display: none; }
     .page.active { display: block; }
@@ -1150,6 +1150,7 @@
         </div>
       </div>
 
+      <label class="terms-check" id="sellTermsRow"><input type="checkbox" id="fAgreeTerms" /> <span>I agree to the <a href="/terms.html#sellers" target="_blank" rel="noopener">Seller Terms</a>: I am responsible for my produce and the orders I take, and Shamba Sokoni is not liable for them.</span></label>
       <button class="submit-btn" onclick="submitListing()"><svg class=ic aria-hidden=true><use href=#i-send></use></svg> Publish Listing — It's Free!</button>
       </div><!-- /form-card-body -->
     </div>
@@ -1417,7 +1418,7 @@
 <div id="root"></div>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
-<script src="/site.js?v=20261209d" onerror="var s=document.createElement('script');s.src='public/site.js';document.head.appendChild(s)"></script>
+<script src="/site.js?v=20261209e" onerror="var s=document.createElement('script');s.src='public/site.js';document.head.appendChild(s)"></script>
 <script>
 // @ts-nocheck — browser glue. Shared helpers (renderHomeGrid, renderShopGrid, setCat,
 // showToast, updateCart, enterApp, toggleCart, checkout, etc.) are defined globally in
@@ -1735,6 +1736,9 @@ function submitListing() {
   if (!name)  { showToast('Please enter your name', 'warn');    return; }
   if (!phone) { showToast('Please enter your phone', 'warn');   return; }
   if (!CURRENT_USER) { showToast('Please sign in with Google to publish your listing', 'info'); enterApp(); return; }
+  var agreeBox = document.getElementById('fAgreeTerms');
+  var needTerms = !CURRENT_USER.sellerTermsAccepted;
+  if (needTerms && !(agreeBox && agreeBox.checked)) { showToast('Please tick the box to agree to the Seller Terms', 'warn'); return; }
   var btn = document.querySelector('.submit-btn');
   btn.textContent = 'Publishing…';
   btn.disabled = true;
@@ -1754,7 +1758,8 @@ function submitListing() {
         description: desc || undefined,
         farmerName: name,
         farmerPhone: phone,
-        images: (pendingPhoto && pendingPhoto.photo) ? [pendingPhoto.photo] : undefined
+        images: (pendingPhoto && pendingPhoto.photo) ? [pendingPhoto.photo] : undefined,
+        acceptSellerTerms: needTerms ? true : undefined
       }
     })
   })
@@ -1762,6 +1767,7 @@ function submitListing() {
   .then(function(data) {
     if (data.error) throw new Error(trpcErrorMessage(data.error) || 'Could not publish listing');
     try { sessionStorage.removeItem(PENDING_PHOTO_KEY); } catch (e) {}
+    if (CURRENT_USER) { CURRENT_USER.sellerTermsAccepted = true; prefillSellForm(); }
     var res = (data.result && data.result.data && data.result.data.json) || {};
     var pendingReview = res.status === 'pending';
     document.getElementById('successTitle').textContent = pendingReview ? 'Listing received!' : 'Listing Published!';

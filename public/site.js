@@ -1739,7 +1739,7 @@ function orderCardHTML(o) {
         : '<button class="order-rate-btn" data-order-id="' + o.id + '" data-reviewee-id="' + o.counterpartyId + '" data-reviewee-name="' + escChat(o.counterpartyName) + '" onclick="openRatingModal(this)"><svg class=ic aria-hidden=true><use href=#i-star></use></svg> Rate ' + (o.role === 'farmer' ? 'Buyer' : 'Farmer') + '</button>')
     : '';
   // Payment hold: buyers pay Shamba Sokoni; the farmer is paid once the
-  // buyer confirms delivery (or 2 days after delivery with no complaint).
+  // buyer confirms delivery (or 24 hours after delivery with no complaint).
   var holdLine = '', buyerBtns = '';
   if (o.paid) {
     var ps = o.payoutState;
@@ -2959,6 +2959,9 @@ function prefillSellForm() {
   if (note && CURRENT_USER && !CURRENT_USER.verified) {
     note.querySelector('div').innerHTML = '<b>New seller check.</b> To keep buyers safe, our team reviews listings from sellers we haven\'t verified yet. They go live once approved.';
   }
+  // Seller Terms checkbox: only shown until the seller has agreed to the current version.
+  var termsRow = document.getElementById('sellTermsRow');
+  if (termsRow) termsRow.style.display = (CURRENT_USER && CURRENT_USER.sellerTermsAccepted) ? 'none' : '';
   if (!CURRENT_USER) return;
   var n = document.getElementById('fName'), p = document.getElementById('fPhone');
   if (n && !n.value && CURRENT_USER.name) n.value = CURRENT_USER.name;
@@ -3145,6 +3148,7 @@ function verificationFormHTML() {
       '<option>Chief or assistant chief</option><option>Co-op or farmer group official</option>' +
       '<option>Agricultural extension officer</option><option>Other community leader</option></select></div>' +
     '<div class="auth-field"><label>Their phone number</label><input type="tel" id="vRefPhone" placeholder="e.g. 0712 345 678" /></div>' +
+    (CURRENT_USER && CURRENT_USER.sellerTermsAccepted ? '' : '<label class="terms-check" id="vTermsRow"><input type="checkbox" id="vAgreeTerms" /> <span>I agree to the <a href="/terms.html#sellers" target="_blank" rel="noopener">Seller Terms</a>: I am responsible for my produce and the orders I take, and Shamba Sokoni is not liable for them.</span></label>') +
     '<button class="btn-primary" id="vSubmitBtn" style="width:100%;height:46px;justify-content:center" onclick="submitVerification()"><svg class=ic aria-hidden=true><use href=#i-badge-check></use></svg> Send for verification</button>' +
   '</div>';
 }
@@ -3170,6 +3174,8 @@ function submitVerification() {
   if (!VERIFY_PHOTO) return showToast('Add a photo of your farm or produce', 'warn');
   if (v('vRefName').length < 3) return showToast('Enter the name of someone who can vouch for you', 'warn');
   if (!v('vRefPhone')) return showToast('Enter your reference\'s phone number', 'warn');
+  var needTerms = !(CURRENT_USER && CURRENT_USER.sellerTermsAccepted);
+  if (needTerms && !(document.getElementById('vAgreeTerms') || {}).checked) return showToast('Please tick the box to agree to the Seller Terms', 'warn');
   var btn = document.getElementById('vSubmitBtn');
   btn.disabled = true; btn.textContent = 'Sending…';
   fetch('/api/trpc/verification.submit', {
@@ -3177,13 +3183,15 @@ function submitVerification() {
     body: JSON.stringify({ json: {
       fullName: v('vFullName'), idNumber: idNum, county: v('vCounty'), area: v('vArea') || undefined,
       farmPhoto: VERIFY_PHOTO, farmDescription: v('vFarmDesc') || undefined,
-      referenceName: v('vRefName'), referenceRole: v('vRefRole'), referencePhone: v('vRefPhone')
+      referenceName: v('vRefName'), referenceRole: v('vRefRole'), referencePhone: v('vRefPhone'),
+      acceptSellerTerms: needTerms ? true : undefined
     } })
   })
   .then(function(r){ return r.json(); })
   .then(function(d){
     if (d.error) throw new Error(trpcErrorMessage(d.error) || 'Could not send your request');
     VERIFY_PHOTO = null;
+    if (CURRENT_USER) CURRENT_USER.sellerTermsAccepted = true;
     showToast('Request sent — we\'ll be in touch', 'success');
     renderVerificationCard();
   })

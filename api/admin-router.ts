@@ -396,7 +396,7 @@ admin.post(
 
 // ── Farmer payouts (payment hold) ────────────────────────────
 // Every paid order, with where its money is: held (waiting for delivery),
-// due (buyer confirmed, or 2 days after delivery with no complaint),
+// due (buyer confirmed, or 24 hours after delivery with no complaint),
 // paused (open dispute), paid out, or refunded.
 admin.get(
   "/payouts",

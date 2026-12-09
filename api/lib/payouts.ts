@@ -8,7 +8,7 @@ export const VERIFIED_SELLER_ORDER_THRESHOLD = 5;
 
 // How long after the farmer marks an order delivered the buyer has to
 // complain before the payout becomes due without their confirmation.
-export const AUTO_RELEASE_MS = 2 * 24 * 60 * 60 * 1000;
+export const AUTO_RELEASE_MS = 24 * 60 * 60 * 1000; // matches the 24-hour complaint window in the Terms
 
 export type PayoutState = "unpaid" | "held" | "due" | "paused" | "paid_out" | "refunded";
 

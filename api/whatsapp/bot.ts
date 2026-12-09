@@ -15,6 +15,7 @@ import {
 import { findOrCreateFarmerByPhone } from "../lib/identity";
 import { alertBuyersOfListing } from "./notify";
 import { initialListingStatus } from "../lib/listing-review";
+import { hasAcceptedSellerTerms, recordSellerTermsAcceptance } from "../lib/seller-terms";
 import { generateAdvisoryResponse } from "../advisory-router";
 
 function titleCase(s: string): string {
@@ -177,11 +178,15 @@ async function route(user: any, session: any, msg: string): Promise<string> {
       `📦 ${plural(draft.quantity, draft.quantityUnit)} of *${draft.cropName}*\n` +
       `📍 ${draft.location}\n` +
       `💰 KES ${p.toLocaleString()} per ${draft.quantityUnit}\n\n` +
-      `Reply *YES* to publish, or *CANCEL* to discard.`
+      (hasAcceptedSellerTerms(user)
+        ? `Reply *YES* to publish, or *CANCEL* to discard.`
+        : `By replying *YES* you agree to our Seller Terms: you are responsible for your produce and your orders, and Shamba Sokoni is not liable for them. Read them at shambasokoni.com/terms.html#sellers\n\n` +
+          `Reply *YES* to agree and publish, or *CANCEL* to discard.`)
     );
   }
   if (step === "confirm") {
     if (lower === "yes" || lower === "y") {
+      if (!hasAcceptedSellerTerms(user)) await recordSellerTermsAcceptance(user.id);
       const crop: any = await crops.findOne({ name: draft.cropName }).lean();
       const id = await nextSeq("listings");
       const newListing = {

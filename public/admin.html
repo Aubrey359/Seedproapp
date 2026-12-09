@@ -623,7 +623,7 @@
             '<div class="stat"><div class="lbl">Due to farmers</div><div class="val">'+ksh(totalDue)+'</div><div class="sub">'+due.length+' order(s)</div></div>'+
             '<div class="stat"><div class="lbl">Held (not delivered yet or disputed)</div><div class="val">'+ksh(held)+'</div><div class="sub"></div></div>'+
           '</div>'+
-          panel('Pay these farmers <span class="muted" style="font-weight:600;font-size:12px">— buyer confirmed delivery, or 2 days passed after delivery with no complaint</span>',
+          panel('Pay these farmers <span class="muted" style="font-weight:600;font-size:12px">— buyer confirmed delivery, or 24 hours passed after delivery with no complaint</span>',
             dueHtml || '<div class="muted" style="padding:14px 18px">Nothing due right now.</div>', false)+
           panel('All paid orders ('+all.length+')', table(['Order','Crop','Amount','Farmer','Buyer','Paid','Delivery','Payout','Action'], rows, 9)));
       });

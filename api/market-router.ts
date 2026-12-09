@@ -7,6 +7,7 @@ import { normalizeKenyanPhone, isKenyanMobile } from "./lib/identity";
 import { alertBuyersOfListing } from "./whatsapp/notify";
 import { isPremiumActive } from "./lib/premium";
 import { initialListingStatus } from "./lib/listing-review";
+import { requireSellerTerms } from "./lib/seller-terms";
 import { payoutState, openDisputeOrderIds, maybeAutoVerifyFarmer } from "./lib/payouts";
 import { checkRateLimit } from "./lib/rate-limit";
 
@@ -195,10 +196,12 @@ export const marketRouter = createRouter({
         currency: z.string().default(CURRENCY),
         description: z.string().optional(),
         images: z.array(z.string()).optional(),
+        acceptSellerTerms: z.boolean().optional(),
       }),
     )
     .mutation(async ({ ctx, input }) => {
       limit(`listing:${ctx.user.id}`, 10, 60 * 60 * 1000, "listings");
+      await requireSellerTerms(ctx.user, input.acceptSellerTerms);
       const crop: any = await crops.findOne({ name: input.cropName }).lean();
       const cropId = crop?.id ?? 1;
       const id = await nextSeq("listings");
@@ -291,6 +294,7 @@ export const marketRouter = createRouter({
           )
           .max(1)
           .optional(),
+        acceptSellerTerms: z.boolean().optional(),
       }),
     )
     .mutation(async ({ ctx, input }) => {
@@ -300,6 +304,7 @@ export const marketRouter = createRouter({
       // phone number identifies the farmer, as before.
       limit(`listing:${ctx.user.id}`, 10, 60 * 60 * 1000, "listings");
       const farmer: any = ctx.user;
+      await requireSellerTerms(farmer, input.acceptSellerTerms);
       const updates: Record<string, unknown> = {};
       const typed = normalizeKenyanPhone(input.farmerPhone);
       if (!isKenyanMobile(typed)) {

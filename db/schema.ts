@@ -67,6 +67,9 @@ const userSchema = new Schema(
     ward: String,
     bio: String,
     verified: { type: Boolean, default: false },
+    // When the seller agreed to the Seller Terms, and which version.
+    sellerTermsAcceptedAt: Date,
+    sellerTermsVersion: String,
     premium: { type: Boolean, default: false },
     // Set on a successful premium payment (+30 days); checked alongside
     // `premium` so a lapsed subscription doesn't keep perks forever without
@@ -202,7 +205,7 @@ const orderSchema = new Schema(
     status: { type: String, enum: ["pending", "confirmed", "in_transit", "delivered", "cancelled"], default: "pending" },
     // ── Payment hold ──
     // Buyers pay Shamba Sokoni, not the farmer. The money is held until the
-    // buyer confirms delivery (or 2 days pass after the farmer marks it
+    // buyer confirms delivery (or 24 hours pass after the farmer marks it
     // delivered without a complaint); then the team pays the farmer and
     // records it here. An open dispute on the order pauses the payout.
     paidAt: Date,            // payment provider confirmed the buyer's payment

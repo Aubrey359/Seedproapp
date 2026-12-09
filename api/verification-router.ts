@@ -4,6 +4,7 @@ import { createRouter, authedQuery } from "./middleware";
 import { verificationRequests, nextSeq } from "@db/schema";
 import { checkRateLimit } from "./lib/rate-limit";
 import { normalizeKenyanPhone, isKenyanMobile } from "./lib/identity";
+import { requireSellerTerms } from "./lib/seller-terms";
 
 // Sellers ask to be verified from My Account; the team reviews the request
 // in the admin panel (Verification). Approving marks the farmer verified
@@ -33,12 +34,14 @@ export const verificationRouter = createRouter({
       referenceName: z.string().trim().min(3, "Enter the name of someone who can vouch for you").max(80),
       referenceRole: z.string().trim().min(2, "Say who they are, e.g. chief or co-op chairperson").max(60),
       referencePhone: z.string().trim().min(9, "Enter your reference's phone number"),
+      acceptSellerTerms: z.boolean().optional(),
     }))
     .mutation(async ({ ctx, input }) => {
       if (ctx.user.verified) return { state: "verified" as const };
       if (!checkRateLimit(`verify:${ctx.user.id}`, 3, 24 * 60 * 60 * 1000)) {
         throw new TRPCError({ code: "TOO_MANY_REQUESTS", message: "You've sent several requests today. Please wait for our team to review them." });
       }
+      await requireSellerTerms(ctx.user, input.acceptSellerTerms);
       const pending = await verificationRequests.findOne({ userId: ctx.user.id, status: "pending" }).lean();
       if (pending) throw new TRPCError({ code: "BAD_REQUEST", message: "Your request is already waiting for review." });
       const refPhone = normalizeKenyanPhone(input.referencePhone);

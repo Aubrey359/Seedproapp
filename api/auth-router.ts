@@ -13,6 +13,7 @@ import { stkPush, normalizePhone as normalizeMpesaPhone } from "./lib/mpesa";
 import { polygonAcres } from "./lib/geo";
 import { verifyGoogleIdToken } from "./lib/google";
 import { env } from "./lib/env";
+import { hasAcceptedSellerTerms } from "./lib/seller-terms";
 
 const OTP_TTL_MS = 5 * 60 * 1000;
 // Matches the resend countdown shown in the sign-in UI — keep these in sync.
@@ -46,7 +47,7 @@ export const authRouter = createRouter({
     const u: any = opts.ctx.user;
     const email = typeof u?.email === "string" ? u.email.toLowerCase() : "";
     const isAdmin = u?.role === "admin" || (!!email && env.adminEmails.includes(email));
-    return { ...u, isAdmin };
+    return { ...u, isAdmin, sellerTermsAccepted: hasAcceptedSellerTerms(u) };
   }),
 
   // Which ways of receiving a login code actually work on this server, so the
