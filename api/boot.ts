@@ -9,6 +9,7 @@ import { createOAuthCallbackHandler } from "./kimi/auth";
 import { Paths } from "@contracts/constants";
 import { mpesaPayments, paypalPayments, pesapalPayments, orders, users } from "@db/schema";
 import { connectDb } from "./lib/db";
+import { decodeImageDataUrl } from "./lib/avatar";
 import adminRouter from "./admin-router";
 import whatsappRouter from "./whatsapp-router";
 import { sendWhatsApp } from "./whatsapp/send";
@@ -274,6 +275,20 @@ app.use("/api/trpc/*", async (c) => {
     req: c.req.raw,
     router: appRouter,
     createContext,
+  });
+});
+
+// Uploaded profile pictures. The URL carries a version (?v=...) that
+// changes with every new photo, so browsers can cache each one for good.
+app.get("/api/avatar/:id", async (c) => {
+  const id = Number(c.req.param("id"));
+  if (!Number.isInteger(id) || id < 1) return c.body(null, 404);
+  const u: any = await users.findOne({ id }).select("+avatarImage").lean();
+  const img = u?.avatarImage ? decodeImageDataUrl(u.avatarImage) : null;
+  if (!img) return c.body(null, 404);
+  return c.body(img.bytes, 200, {
+    "Content-Type": img.type,
+    "Cache-Control": "public, max-age=31536000, immutable",
   });
 });
 

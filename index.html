@@ -24,7 +24,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&family=Lato:wght@400;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
-  <link rel="stylesheet" href="/site.css?v=20261210a" />
+  <link rel="stylesheet" href="/site.css?v=20261210b" />
   <style>
     .page { display: none; }
     .page.active { display: block; }
@@ -581,6 +581,16 @@
   <div id="accountWrap" style="display:none;padding:16px;max-width:640px;margin:0 auto">
     <div class="farm-log-card">
       <div class="farm-log-title">Profile</div>
+      <div class="acct-photo-row">
+        <div class="acct-photo" id="acctPhoto"><span>?</span></div>
+        <div class="acct-photo-side">
+          <div class="acct-photo-btns">
+            <label class="ml-btn" id="acctPhotoChange"><input type="file" accept="image/*" hidden onchange="handleProfilePhoto(this)"><svg class=ic aria-hidden=true><use href=#i-camera></use></svg> Change photo</label>
+            <button type="button" class="ml-btn ml-del" id="acctPhotoRemove" onclick="removeProfilePhoto()" style="display:none"><svg class=ic aria-hidden=true><use href=#i-trash-2></use></svg> Remove</button>
+          </div>
+          <small class="acct-wa-hint">Buyers see this on your shop and on Farmer Next Door. A clear photo of you or your farm builds trust.</small>
+        </div>
+      </div>
       <div class="account-info-row"><span>Name</span><strong id="acctName">—</strong></div>
       <div class="account-info-row"><span>Signed in as</span><strong id="acctPhone">—</strong></div>
       <div class="auth-field" style="margin-top:12px"><label>WhatsApp Number</label>
@@ -1457,7 +1467,7 @@
 <div id="root"></div>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
-<script src="/site.js?v=20261210a" onerror="var s=document.createElement('script');s.src='public/site.js';document.head.appendChild(s)"></script>
+<script src="/site.js?v=20261210b" onerror="var s=document.createElement('script');s.src='public/site.js';document.head.appendChild(s)"></script>
 <script>
 // @ts-nocheck — browser glue. Shared helpers (renderHomeGrid, renderShopGrid, setCat,
 // showToast, updateCart, enterApp, toggleCart, checkout, etc.) are defined globally in

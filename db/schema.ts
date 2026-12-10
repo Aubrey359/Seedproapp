@@ -59,7 +59,11 @@ const userSchema = new Schema(
     unionId: { type: String, required: true, unique: true },
     name: String,
     email: String,
-    avatar: String,
+    avatar: String, // URL of the profile picture (Google's, or /api/avatar/<id> for an uploaded one)
+    // An uploaded profile picture (small JPEG data URL). Never sent with the
+    // user record; served on its own at /api/avatar/<id>.
+    avatarImage: { type: String, select: false },
+    avatarRemoved: Boolean, // they removed their photo: don't re-add Google's at next sign-in
     role: { type: String, enum: ["user", "admin"], default: "user" },
     userType: { type: String, enum: ["farmer", "buyer", "aggregator"], default: "farmer" },
     phone: String,

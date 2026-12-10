@@ -2156,3 +2156,12 @@ html[data-theme="dark"] .use-loc-btn { color:#6FF0AE; }
 .auth-field .el-price input { width:96px; flex:0 0 auto; }
 .sell-manage-link { display:inline-flex; align-items:center; gap:6px; margin-top:10px; background:rgba(255,255,255,.16); color:#fff; border:1px solid rgba(255,255,255,.35); border-radius:100px; padding:7px 14px; font-family:inherit; font-size:12.5px; font-weight:800; cursor:pointer; position:relative; z-index:2; }
 .sell-manage-link:hover { background:rgba(255,255,255,.26); }
+
+/* ── Profile picture ── */
+.acct-photo-row { display:flex; align-items:center; gap:14px; padding:4px 0 12px; border-bottom:1px solid var(--grey-border); }
+.acct-photo { width:76px; height:76px; border-radius:50%; overflow:hidden; flex-shrink:0; background:#e6f4ea; color:#0E6B3D; display:flex; align-items:center; justify-content:center; font-size:30px; font-weight:900; border:3px solid #fff; box-shadow:0 0 0 2px #cfe6d6; }
+.acct-photo img { width:100%; height:100%; object-fit:cover; }
+.acct-photo-side { flex:1; min-width:0; }
+.acct-photo-btns { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:6px; }
+label.ml-btn { cursor:pointer; }
+.hdr-av { width:22px; height:22px; border-radius:50%; object-fit:cover; margin-right:6px; vertical-align:middle; }

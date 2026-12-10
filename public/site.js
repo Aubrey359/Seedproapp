@@ -1405,6 +1405,9 @@ function renderAuthState() {
   if (!btn) return;
   if (CURRENT_USER) {
     btn.textContent = '' + (CURRENT_USER.name || CURRENT_USER.phone || CURRENT_USER.email || 'Account');
+    if (CURRENT_USER.avatar) {
+      btn.insertAdjacentHTML('afterbegin', '<img class="hdr-av" src="' + escChat(CURRENT_USER.avatar) + '" alt="" referrerpolicy="no-referrer" onerror="this.remove()">');
+    }
     btn.onclick = function() { showPage('account'); };
   } else {
     btn.textContent = 'Sign In';
@@ -2048,6 +2051,7 @@ function renderAccountPage() {
   var phoneEl = document.getElementById('acctPhone');
   var locEl = document.getElementById('acctLocation');
   if (nameEl) nameEl.textContent = CURRENT_USER.name || '—';
+  renderProfilePhoto();
   if (phoneEl) phoneEl.textContent = CURRENT_USER.email || CURRENT_USER.phone || '—';
   var waEl = document.getElementById('acctWhatsapp');
   if (waEl && document.activeElement !== waEl) waEl.value = CURRENT_USER.phone || '';
@@ -3501,4 +3505,65 @@ function saveEditListing() {
   .then(function(){ closeEditListing(); afterListingChange('Listing updated'); })
   .catch(function(e){ showToast(e.message, 'error'); })
   .then(function(){ btn.disabled = false; btn.textContent = 'Save changes'; });
+}
+
+
+/* ── Profile picture (My Account) ──
+   Shown to buyers on Farmer Next Door, the farmer's shop page and their
+   posts. The photo is cropped to a square and shrunk to a small JPEG in
+   the browser before upload. */
+function renderProfilePhoto() {
+  var box = document.getElementById('acctPhoto');
+  if (!box || !CURRENT_USER) return;
+  var initial = (CURRENT_USER.name || '?').trim().charAt(0).toUpperCase();
+  box.innerHTML = CURRENT_USER.avatar
+    ? '<img src="' + escChat(CURRENT_USER.avatar) + '" alt="Your profile picture" referrerpolicy="no-referrer" onerror="this.outerHTML=\'<span>' + escChat(initial) + '</span>\'">'
+    : '<span>' + escChat(initial) + '</span>';
+  var rm = document.getElementById('acctPhotoRemove');
+  if (rm) rm.style.display = CURRENT_USER.avatar ? '' : 'none';
+  var ch = document.getElementById('acctPhotoChange');
+  if (ch) ch.lastChild.textContent = CURRENT_USER.avatar ? ' Change photo' : ' Add photo';
+}
+function squareJpeg(dataUrl, size, quality) {
+  return new Promise(function(resolve, reject) {
+    var img = new Image();
+    img.onload = function() {
+      var side = Math.min(img.width, img.height);
+      var c = document.createElement('canvas');
+      c.width = c.height = Math.min(size, side);
+      c.getContext('2d').drawImage(img, (img.width - side) / 2, (img.height - side) / 2, side, side, 0, 0, c.width, c.height);
+      resolve(c.toDataURL('image/jpeg', quality));
+    };
+    img.onerror = function() { reject(new Error('That file isn\'t a photo we can read. Try a JPG or PNG.')); };
+    img.src = dataUrl;
+  });
+}
+function handleProfilePhoto(input) {
+  var file = input.files && input.files[0];
+  input.value = '';
+  if (!file) return;
+  if (!/^image\//.test(file.type)) { showToast('Please choose a photo', 'warn'); return; }
+  var reader = new FileReader();
+  reader.onload = function(ev) {
+    showToast('Uploading photo…', 'loading');
+    squareJpeg(ev.target.result, 320, 0.82)
+      .then(function(img) { return trpcMutation('auth.updateAvatar', { image: img }); })
+      .then(function(res) {
+        CURRENT_USER.avatar = res && res.avatar;
+        renderProfilePhoto(); renderAuthState();
+        showToast('Profile picture updated', 'success');
+      })
+      .catch(function(e) { showToast(e.message || 'Could not upload photo', 'error'); });
+  };
+  reader.readAsDataURL(file);
+}
+function removeProfilePhoto() {
+  if (!confirm('Remove your profile picture?')) return;
+  trpcMutation('auth.updateAvatar', { image: null })
+    .then(function() {
+      CURRENT_USER.avatar = null;
+      renderProfilePhoto(); renderAuthState();
+      showToast('Profile picture removed', 'success');
+    })
+    .catch(function(e) { showToast(e.message || 'Could not remove photo', 'error'); });
 }

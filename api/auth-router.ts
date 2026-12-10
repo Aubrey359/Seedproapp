@@ -16,6 +16,7 @@ import { env } from "./lib/env";
 import { hasAcceptedSellerTerms } from "./lib/seller-terms";
 import { reverseGeocode, insideKenya } from "./lib/kenya-location";
 import { checkRateLimit } from "./lib/rate-limit";
+import { isSafeImageDataUrl } from "./lib/avatar";
 
 const OTP_TTL_MS = 5 * 60 * 1000;
 // Matches the resend countdown shown in the sign-in UI — keep these in sync.
@@ -96,7 +97,7 @@ export const authRouter = createRouter({
         const updates: Record<string, unknown> = {};
         if (!user.name && profile.name) updates.name = profile.name;
         if (!user.email && profile.email && profile.emailVerified) updates.email = profile.email;
-        if (!user.avatar && profile.picture) updates.avatar = profile.picture;
+        if (!user.avatar && !user.avatarRemoved && profile.picture) updates.avatar = profile.picture;
         if (Object.keys(updates).length) await users.updateOne({ id: user.id }, { $set: updates });
       }
 
@@ -196,6 +197,26 @@ export const authRouter = createRouter({
       }
       await users.updateOne({ id: ctx.user.id }, { $set: { phone } });
       return { phone };
+    }),
+
+  // Profile picture: the browser crops and shrinks the photo to a small
+  // square JPEG first. null removes it.
+  updateAvatar: authedQuery
+    .input(z.object({ image: z.string().max(400_000).nullable() }))
+    .mutation(async ({ ctx, input }) => {
+      if (!checkRateLimit(`avatar:${ctx.user.id}`, 20, 60 * 60 * 1000)) {
+        throw new TRPCError({ code: "TOO_MANY_REQUESTS", message: "Too many photo changes. Please try again later." });
+      }
+      if (input.image === null) {
+        await users.updateOne({ id: ctx.user.id }, { $set: { avatar: null, avatarRemoved: true }, $unset: { avatarImage: 1 } });
+        return { avatar: null };
+      }
+      if (!isSafeImageDataUrl(input.image)) {
+        throw new TRPCError({ code: "BAD_REQUEST", message: "Please choose a JPEG, PNG or WebP photo." });
+      }
+      const avatar = `/api/avatar/${ctx.user.id}?v=${Date.now()}`;
+      await users.updateOne({ id: ctx.user.id }, { $set: { avatar, avatarImage: input.image, avatarRemoved: false } });
+      return { avatar };
     }),
 
   // "Use my location": the browser sends GPS coordinates (only after the
