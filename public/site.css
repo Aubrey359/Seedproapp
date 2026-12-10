@@ -2092,13 +2092,17 @@ button .ic, .btn .ic, label .ic, h1 .ic, h2 .ic, h3 .ic, .section-title .ic { ma
 html[data-theme="dark"] .seller-ok { background:rgba(111,240,174,.14); color:#6FF0AE; }
 html[data-theme="dark"] .seller-new { background:rgba(255,255,255,.08); color:#cfc6b4; }
 .prod-rating-new { color: var(--grey-text); font-weight: 700; }
+.prod-price-row { flex-wrap: wrap; }
+/* Small flag at the end of the price row, so the Cart button keeps the room. */
 .prod-report {
-  width: 34px; height: 34px; border-radius: 100px; flex-shrink:0;
-  background: transparent; color: var(--grey-text); border: 1px solid var(--grey-border); cursor: pointer;
-  display: flex; align-items: center; justify-content: center;
+  width: 26px; height: 26px; border-radius: 100px; flex-shrink:0; margin-left: auto; align-self: center;
+  background: transparent; color: var(--grey-text); border: none; cursor: pointer; padding: 0;
+  display: flex; align-items: center; justify-content: center; opacity: .7;
 }
+.prod-add { min-width: 0; white-space: nowrap; }
+.prod-add .ic { width: 16px; height: 16px; }
 .prod-report:hover { color: #C0392B; border-color: #C0392B; }
-.prod-report .ic { width: 15px; height: 15px; }
+.prod-report .ic { width: 14px; height: 14px; }
 #reportModal { display:none; position:fixed; inset:0; z-index:2000; }
 #reportModal.open { display:block; }
 .auth-field textarea { width:100%; border:1.5px solid var(--grey-border); border-radius:var(--radius); padding:10px 14px; font-size:13px; font-family:'Lato',sans-serif; background:var(--white); box-sizing:border-box; resize:vertical; }

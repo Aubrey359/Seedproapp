@@ -652,13 +652,13 @@ function cardHTML(p) {
         '<div class="prod-price">KSh ' + p.price + '</div>' +
         '<div class="prod-unit">/' + p.unit + '</div>' +
         (p.old ? '<div class="prod-old">KSh ' + p.old + '</div>' : '') +
+        '<button class="prod-report" title="Report this listing" aria-label="Report this listing" onclick="event.stopPropagation();openReportListing(' + p.id + ')"><svg class=ic aria-hidden=true><use href=#i-flag></use></svg></button>' +
       '</div>' +
       '<div class="prod-actions">' +
         '<button class="prod-add' + (inCart ? ' added' : '') + '" onclick="addToCart(event,' + p.id + ')">' +
-          (inCart ? '✓ Added' : '+ Cart') +
+          (inCart ? '✓ Added' : '<svg class=ic aria-hidden=true><use href=#i-shopping-cart></use></svg> Add') +
         '</button>' +
         '<button class="prod-wa" title="Chat with the farmer on WhatsApp" aria-label="Chat with the farmer on WhatsApp" data-crop-name="' + escChat(p.name) + '" data-farmer-phone="' + escChat(p.farmerPhone || '') + '" data-farmer-name="' + escChat(p.farmer) + '" onclick="event.stopPropagation();openWA(this.dataset.cropName,this.dataset.farmerPhone,this.dataset.farmerName)"><svg class=ic aria-hidden=true><use href=#i-message-circle></use></svg></button>' +
-        '<button class="prod-report" title="Report this listing" aria-label="Report this listing" onclick="event.stopPropagation();openReportListing(' + p.id + ')"><svg class=ic aria-hidden=true><use href=#i-flag></use></svg></button>' +
       '</div>' +
     '</div>' +
   '</div>';
