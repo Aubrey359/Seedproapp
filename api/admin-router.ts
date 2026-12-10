@@ -19,6 +19,7 @@ import {
   cropGuides,
   spraySchedules,
   announcements,
+  adRequests,
   farmerPosts,
   verificationRequests,
   nextSeq,
@@ -692,6 +693,26 @@ admin.post(
       const id = await nextSeq("announcements");
       await announcements.create({ id, ...set });
     }
+    return c.json({ dbConnected: true, ok: true });
+  }),
+);
+
+// "Subscribe to advertise" requests from the Blog page.
+admin.get(
+  "/ad-requests",
+  guard(async (c) => {
+    const rows = await adRequests.find({}).sort({ createdAt: -1 }).limit(200).lean();
+    return c.json({ dbConnected: true, requests: omitMongo(rows) });
+  }),
+);
+
+admin.post(
+  "/ad-requests/status",
+  guard(async (c) => {
+    const { id, status } = await c.req.json();
+    if (status === "delete") await adRequests.deleteOne({ id: Number(id) });
+    else if (["new", "contacted", "done"].includes(status)) await adRequests.updateOne({ id: Number(id) }, { $set: { status } });
+    else return c.json({ error: "Bad status" }, 400);
     return c.json({ dbConnected: true, ok: true });
   }),
 );

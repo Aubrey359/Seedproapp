@@ -36,7 +36,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&family=Lato:wght@400;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
-  <link rel="stylesheet" href="/site.css?v=20261210h" />
+  <link rel="stylesheet" href="/site.css?v=20261210i" />
   <style>
     .page { display: none; }
     .page.active { display: block; }
@@ -830,14 +830,16 @@
     <p style="text-align:center;padding:40px 20px;color:var(--grey-text)">Loading…</p>
   </div>
 
-  <!-- NEWSLETTER -->
-  <div class="newsletter-box">
-    <h3><svg class=ic aria-hidden=true><use href=#i-smartphone></use></svg> Get Weekly Farming Tips</h3>
-    <p>Crop nutrition guides, fertilizer programs and expert advice every Monday — straight to your phone.</p>
-    <div class="news-form">
-      <input type="tel" placeholder="Your phone e.g. 0712 345 678" />
-      <button onclick="showToast('Subscribed! Weekly alerts on the way', 'success')">Subscribe →</button>
-    </div>
+  <!-- SUBSCRIBE TO ADVERTISE -->
+  <div class="newsletter-box" id="advertiseBox">
+    <h3><svg class=ic aria-hidden=true><use href=#i-megaphone></use></svg> Subscribe to Advertise</h3>
+    <p>Sell seeds, fertilizer, feeds, chemicals or farm equipment? Leave your details and our team will call you about advertising here.</p>
+    <form class="adv-form" onsubmit="submitAdvertRequest(event)">
+      <input id="advCompany" type="text" maxlength="80" placeholder="Company / business name" autocomplete="organization" required />
+      <input id="advPhone" type="tel" maxlength="20" placeholder="Phone e.g. 0712 345 678" autocomplete="tel" required />
+      <input id="advProducts" type="text" maxlength="300" placeholder="What do you sell? (optional)" />
+      <button id="advBtn" type="submit">Subscribe to advertise →</button>
+    </form>
   </div>
 
   <footer class="footer-rich">
@@ -1487,7 +1489,7 @@
 <div id="root"></div>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
-<script src="/site.js?v=20261210h" onerror="var s=document.createElement('script');s.src='public/site.js';document.head.appendChild(s)"></script>
+<script src="/site.js?v=20261210i" onerror="var s=document.createElement('script');s.src='public/site.js';document.head.appendChild(s)"></script>
 <script>
 // @ts-nocheck — browser glue. Shared helpers (renderHomeGrid, renderShopGrid, setCat,
 // showToast, updateCart, enterApp, toggleCart, checkout, etc.) are defined globally in

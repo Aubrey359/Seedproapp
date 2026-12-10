@@ -975,6 +975,9 @@ nav {
 }
 .advertise-here h3 { margin: 0 0 6px; font-size: 17px; color: var(--green-dark); }
 .advertise-here p { margin: 0 auto 14px; max-width: 420px; font-size: 13px; line-height: 1.5; color: var(--grey-text); }
+.adv-done { position: relative; z-index: 1; color: #fff; font-weight: 800; font-size: 14px; line-height: 1.5; }
+.advertise-here .ah-btns { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+.advertise-here .ah-btn.ah-sub { background: var(--g-green); border: none; cursor: pointer; font-family:'Nunito',sans-serif; }
 .advertise-here .ah-btn {
   display: inline-flex; align-items: center; gap: 8px; padding: 10px 18px;
   border-radius: 100px; background: #25D366; color: #fff; font-weight: 800;
@@ -1017,6 +1020,10 @@ nav {
 .news-form { display: flex; border-radius: 100px; overflow: hidden; position: relative; z-index: 1; box-shadow: var(--shadow-md); }
 .news-form input  { flex: 1; height: 46px; padding: 0 18px; border: none; outline: none; font-size: 13px; font-family:'Lato',sans-serif; }
 .news-form button { background: var(--g-orange); color: #3A2A00; border: none; padding: 0 20px; font-size: 13px; font-weight: 900; cursor: pointer; font-family:'Nunito',sans-serif; }
+.adv-form { display: flex; flex-direction: column; gap: 8px; position: relative; z-index: 1; max-width: 420px; margin: 0 auto; }
+.adv-form input { height: 44px; padding: 0 16px; border: none; outline: none; border-radius: 100px; font-size: 13px; font-family:'Lato',sans-serif; background: #fff; color: #1d2a22; }
+.adv-form button { height: 46px; border: none; border-radius: 100px; background: var(--g-orange); color: #3A2A00; font-size: 14px; font-weight: 900; cursor: pointer; font-family:'Nunito',sans-serif; }
+.adv-form button:disabled { opacity: .6; cursor: default; }
 
 /* ══ FOOTER ══ */
 footer {

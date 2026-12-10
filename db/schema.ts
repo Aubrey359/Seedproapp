@@ -406,6 +406,21 @@ const announcementSchema = new Schema(
 );
 export const announcements = model("Announcement", announcementSchema);
 
+// ─── Advertising requests (Blog page "Subscribe to advertise" form) ───
+// A company asking to advertise its farm products. The team calls them,
+// agrees a price, and once paid adds their ad in Admin → Ads & Events.
+const adRequestSchema = new Schema(
+  {
+    id: { type: Number, unique: true, index: true },
+    company: { type: String, required: true },
+    phone: { type: String, required: true },
+    products: String,
+    status: { type: String, enum: ["new", "contacted", "done"], default: "new" },
+  },
+  { timestamps: true, toJSON },
+);
+export const adRequests = model("AdRequest", adRequestSchema);
+
 // ─── Farmer Posts (public "Farmer Updates" feed on the Farmer Next Door
 // page — any signed-in user can post; optionally linked to one of their own
 // listings, in which case posting also applies the real quantity/status

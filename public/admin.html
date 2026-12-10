@@ -828,8 +828,32 @@
         setDbPill(d.dbConnected);
         if (!d.dbConnected) return setView(dbBanner());
         ANN_DATA = d.announcements || [];
-        setView(announcementsView());
+        return api('/ad-requests').then(function(r){ AD_REQ = r.requests || []; }, function(){ AD_REQ = []; })
+          .then(function(){ setView(adRequestsView() + announcementsView()); });
       });
+    }
+    var AD_REQ = [];
+    function adRequestsView(){
+      var open = AD_REQ.filter(function(r){ return r.status !== 'done'; }).length;
+      var tag = { 'new':'t-amber', contacted:'t-blue', done:'t-green' };
+      var rows = AD_REQ.length ? AD_REQ.map(function(r){
+        var wa = 'https://wa.me/' + String(r.phone||'').replace(/\D/g,'');
+        return '<tr><td><b>'+esc(r.company)+'</b>'+(r.products?'<div class="muted" style="font-size:12px">'+esc(r.products)+'</div>':'')+'</td>'+
+          '<td><a href="tel:'+esc(r.phone)+'">'+esc(r.phone)+'</a> · <a href="'+esc(wa)+'" target="_blank" rel="noopener">WhatsApp</a></td>'+
+          '<td>'+new Date(r.createdAt).toLocaleDateString()+'</td>'+
+          '<td><span class="tag '+(tag[r.status]||'t-grey')+'">'+esc(r.status)+'</span></td>'+
+          '<td style="white-space:nowrap">'+
+            (r.status!=='contacted'&&r.status!=='done'?'<button class="act line" onclick="setAdReq('+r.id+',\'contacted\')">Contacted</button> ':'')+
+            (r.status!=='done'?'<button class="act green" onclick="setAdReq('+r.id+',\'done\')">Done</button> ':'')+
+            '<button class="act line" onclick="if(confirm(\'Delete this request?\'))setAdReq('+r.id+',\'delete\')">Delete</button>'+
+          '</td></tr>';
+      }).join('') : '<tr><td colspan="5" class="muted" style="padding:16px">No requests yet. Companies send them from the Blog page\'s "Subscribe to advertise" form.</td></tr>';
+      return panel('Advertising requests' + (open ? ' <span class="tag t-amber">'+open+' open</span>' : '') + ' <span class="muted" style="font-weight:600;font-size:12px">— call them, agree a price, then add their ad below once paid</span>',
+        '<div style="overflow:auto"><table><thead><tr><th>Company</th><th>Phone</th><th>Date</th><th>Status</th><th></th></tr></thead><tbody>'+rows+'</tbody></table></div>', false);
+    }
+    function setAdReq(id, status){
+      api('/ad-requests/status',{method:'POST',body:JSON.stringify({id:id,status:status})})
+        .then(function(){ toast('✓ Updated'); renderAnnouncements(); }).catch(function(){ toast('Update failed', true); });
     }
     function announcementsView(){
       var cards = ANN_DATA.map(announcementCardHTML).join('') + newAnnouncementCardHTML();
@@ -841,7 +865,7 @@
       var isEvent = a.type === 'event';
       return '<div class="mini">'+
           '<div class="settings-field"><label>Type</label><select class="settings-input" id="ann_type_'+suf+'">'+
-            '<option value="ad"'+(!isEvent?' selected':'')+'>Paid ad (company's farm products)</option>'+
+            '<option value="ad"'+(!isEvent?' selected':'')+'>Paid ad (a company\'s farm products)</option>'+
             '<option value="event"'+(isEvent?' selected':'')+'>Agricultural event</option>'+
           '</select></div>'+
           '<div class="settings-field"><label>Visible on Blog page?</label><select class="settings-input" id="ann_active_'+suf+'">'+

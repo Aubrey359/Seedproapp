@@ -2698,8 +2698,29 @@ function advertiseHereHTML(empty) {
     '<div class="ah-icon"><svg class=ic aria-hidden=true><use href=#i-megaphone></use></svg></div>' +
     '<h3>' + (empty ? 'Advertise your farm products here' : 'Want your products here too?') + '</h3>' +
     '<p>Seeds, fertilizer, animal feeds, chemicals or equipment — put them in front of farmers across Kenya who buy and sell on Shamba Sokoni.</p>' +
-    '<a class="ah-btn" href="' + wa + '" target="_blank" rel="noopener"><svg class=ic aria-hidden=true><use href=#i-message-circle></use></svg> Talk to us on WhatsApp</a>' +
+    '<div class="ah-btns"><button class="ah-btn ah-sub" onclick="document.getElementById(\'advertiseBox\').scrollIntoView({behavior:\'smooth\',block:\'center\'});setTimeout(function(){document.getElementById(\'advCompany\').focus();},400)">Subscribe to advertise</button>' +
+    '<a class="ah-btn" href="' + wa + '" target="_blank" rel="noopener"><svg class=ic aria-hidden=true><use href=#i-message-circle></use></svg> WhatsApp us</a></div>' +
   '</div>';
+}
+function submitAdvertRequest(e) {
+  e.preventDefault();
+  var company = document.getElementById('advCompany').value.trim();
+  var phone = document.getElementById('advPhone').value.trim();
+  var products = document.getElementById('advProducts').value.trim();
+  if (company.length < 2) { showToast('Please enter your company name', 'error'); return; }
+  if (phone.replace(/\D/g, '').length < 9) { showToast('Please enter your phone number', 'error'); return; }
+  var btn = document.getElementById('advBtn'); btn.disabled = true; btn.textContent = 'Sending…';
+  fetch('/api/trpc/announcements.requestAdvert', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ json: { company: company, phone: phone, products: products || undefined } })
+  }).then(function(r){ return r.json(); }).then(function(d) {
+    if (d.error) throw new Error((d.error.json && d.error.json.message) || 'Could not send');
+    document.getElementById('advertiseBox').querySelector('form').outerHTML =
+      '<div class="adv-done"><svg class=ic aria-hidden=true><use href=#i-circle-check></use></svg> Thank you! Our team will call you on ' + escChat(phone) + ' about advertising on Shamba Sokoni.</div>';
+  }).catch(function(err) {
+    btn.disabled = false; btn.textContent = 'Subscribe to advertise →';
+    showToast(err && err.message && err.message.length < 120 ? err.message : 'Could not send — please try again', 'error');
+  });
 }
 function renderBlogPage() {
   var el = document.getElementById('blogContent');
