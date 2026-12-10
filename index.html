@@ -24,7 +24,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&family=Lato:wght@400;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
-  <link rel="stylesheet" href="/site.css?v=20261210e" />
+  <link rel="stylesheet" href="/site.css?v=20261210f" />
   <style>
     .page { display: none; }
     .page.active { display: block; }
@@ -601,6 +601,11 @@
       <div class="account-info-row"><span>Location</span><strong id="acctLocation">—</strong></div>
       <button type="button" class="use-loc-btn" style="margin-top:6px" onclick="useMyLocation()"><svg class=ic aria-hidden=true><use href=#i-map-pin></use></svg> Set from my location</button>
       <a id="acctAdminLink" href="/admin.html" class="btn-primary" style="display:none;width:100%;height:46px;justify-content:center;margin-top:12px;text-decoration:none"><svg class=ic aria-hidden=true><use href=#i-shield></use></svg> Open Admin Panel</a>
+    </div>
+
+    <div class="farm-log-card" id="acctPushCard">
+      <div class="farm-log-title"><svg class=ic aria-hidden=true><use href=#i-bell></use></svg> Phone Notifications</div>
+      <div id="acctPushBody"><p class="acct-wa-hint">Loading…</p></div>
     </div>
 
     <div class="farm-log-card" id="acctListingsCard">
@@ -1345,6 +1350,7 @@
 <div class="ffo-panel" id="farmerFeedPanel">
   <div class="ffo-head">
     <div class="ffo-title"><svg class=ic aria-hidden=true><use href=#i-messages-square></use></svg> Farmer Updates</div>
+    <button class="ffo-notify" id="feedPushBtn" style="display:none" onclick="enablePush()"><svg class=ic aria-hidden=true><use href=#i-bell></use></svg> Notify me</button>
     <button class="ffo-close" onclick="closeFarmerFeedFab()">✕</button>
   </div>
   <div class="ffo-body">
@@ -1469,7 +1475,7 @@
 <div id="root"></div>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
-<script src="/site.js?v=20261210e" onerror="var s=document.createElement('script');s.src='public/site.js';document.head.appendChild(s)"></script>
+<script src="/site.js?v=20261210f" onerror="var s=document.createElement('script');s.src='public/site.js';document.head.appendChild(s)"></script>
 <script>
 // @ts-nocheck — browser glue. Shared helpers (renderHomeGrid, renderShopGrid, setCat,
 // showToast, updateCart, enterApp, toggleCart, checkout, etc.) are defined globally in
@@ -1613,6 +1619,7 @@ function shopCat(cat) {
 
 function openFarmerFeedFab() {
   if (typeof markFeedSeen === 'function') markFeedSeen();
+  if (typeof renderFeedPushBtn === 'function') renderFeedPushBtn();
   document.getElementById('farmerFeedOverlay').classList.add('open');
   document.getElementById('farmerFeedPanel').classList.add('open');
   if (typeof initFarmerFeed === 'function') initFarmerFeed();

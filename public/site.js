@@ -1383,6 +1383,7 @@ function verifyOtpCode() {
 // sign-out is reflected immediately without needing a manual page reload.
 function refreshActivePageForAuth() {
   renderAuthState();
+  if (typeof syncPushSubscription === 'function') syncPushSubscription(); // link this phone's notifications to whoever is signed in
   var chatPage = document.getElementById('page-chat');
   if (chatPage && chatPage.classList.contains('active') && typeof loadChatMessages === 'function') loadChatMessages();
   var ordersPage = document.getElementById('page-orders');
@@ -2063,6 +2064,7 @@ function renderAccountPage() {
   if (waEl && document.activeElement !== waEl) waEl.value = CURRENT_USER.phone || '';
   if (locEl) locEl.textContent = CURRENT_USER.location ? CURRENT_USER.location + (CURRENT_USER.ward ? ', ' + CURRENT_USER.ward : '') : '—';
   loadMyListingsCard();
+  renderPushCard();
   renderVerificationCard();
   var adminLink = document.getElementById('acctAdminLink');
   if (adminLink) adminLink.style.display = CURRENT_USER.isAdmin ? '' : 'none';
@@ -3708,3 +3710,123 @@ function reportPostsSeen(posts) {
     body: JSON.stringify({ json: { ids: ids, deviceId: deviceViewerId() } })
   }).catch(function() { ids.forEach(function(id) { delete POSTS_REPORTED_SEEN[id]; }); });
 }
+
+
+/* ── Phone notifications (Web Push) ──
+   Turned on per phone from My Account or the Farmer Updates panel; the
+   browser asks permission only when the person taps the button. Android
+   (Chrome, Samsung) works in the browser; iPhone only once the site is
+   added to the Home Screen (iOS 16.4+). */
+var PUSH_PREFS_KEY = 'ss_push_prefs';
+var SW_REG = null;
+function pushSupported() {
+  return 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+}
+function isIos() { return /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1); }
+function isStandalone() { return navigator.standalone === true || (window.matchMedia && matchMedia('(display-mode: standalone)').matches); }
+function swRegistration() {
+  if (!SW_REG) SW_REG = navigator.serviceWorker.register('/sw.js').then(function() { return navigator.serviceWorker.ready; });
+  return SW_REG;
+}
+function pushPrefs() {
+  try { var p = JSON.parse(localStorage.getItem(PUSH_PREFS_KEY) || '{}'); return { feed: p.feed !== false, orders: p.orders !== false }; }
+  catch (e) { return { feed: true, orders: true }; }
+}
+function b64ToBytes(b64) {
+  var pad = '='.repeat((4 - b64.length % 4) % 4);
+  var raw = atob((b64 + pad).replace(/-/g, '+').replace(/_/g, '/'));
+  var out = new Uint8Array(raw.length);
+  for (var i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
+  return out;
+}
+function currentPushSubscription() {
+  if (!pushSupported() || Notification.permission !== 'granted') return Promise.resolve(null);
+  return swRegistration().then(function(reg) { return reg.pushManager.getSubscription(); });
+}
+function sendSubscription(sub) {
+  var j = sub.toJSON(), prefs = pushPrefs();
+  return trpcMutation('push.subscribe', { endpoint: j.endpoint, keys: j.keys, feed: prefs.feed, orders: prefs.orders });
+}
+function enablePush() {
+  if (!pushSupported()) { renderPushCard(); return; }
+  Notification.requestPermission().then(function(perm) {
+    if (perm !== 'granted') { renderPushCard(); renderFeedPushBtn(); showToast(perm === 'denied' ? 'Notifications are blocked for this site in your browser settings' : 'Notifications not turned on', 'warn'); return; }
+    return Promise.all([swRegistration(), fetch('/api/trpc/push.publicKey').then(function(r) { return r.json(); })])
+      .then(function(res) {
+        var reg = res[0], key = res[1] && res[1].result && res[1].result.data && res[1].result.data.json && res[1].result.data.json.publicKey;
+        if (!key) throw new Error('Notifications are not available right now');
+        return reg.pushManager.getSubscription().then(function(old) {
+          return old || reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToBytes(key) });
+        });
+      })
+      .then(sendSubscription)
+      .then(function() { showToast('Notifications are on for this phone', 'success'); renderPushCard(); renderFeedPushBtn(); });
+  }).catch(function(e) { showToast((e && e.message) || 'Could not turn on notifications', 'error'); renderPushCard(); });
+}
+function disablePush() {
+  currentPushSubscription().then(function(sub) {
+    if (!sub) return;
+    var endpoint = sub.endpoint;
+    return sub.unsubscribe().then(function() { return trpcMutation('push.unsubscribe', { endpoint: endpoint }); });
+  }).then(function() { showToast('Notifications turned off', 'info'); renderPushCard(); renderFeedPushBtn(); })
+    .catch(function() { showToast('Could not turn off notifications', 'error'); });
+}
+function setPushPref(name, on) {
+  var p = pushPrefs(); p[name] = on;
+  try { localStorage.setItem(PUSH_PREFS_KEY, JSON.stringify(p)); } catch (e) {}
+  currentPushSubscription().then(function(sub) { if (sub) return sendSubscription(sub); })
+    .then(function() { showToast('Saved', 'success'); }).catch(function() {});
+}
+// Re-send on every visit and after sign-in/out, so the server knows whose
+// phone this is (order notices go to the signed-in farmer).
+function syncPushSubscription() {
+  currentPushSubscription().then(function(sub) { if (sub) return sendSubscription(sub); }).catch(function() {});
+}
+function renderPushCard() {
+  var body = document.getElementById('acctPushBody');
+  if (!body) return;
+  if (!pushSupported()) {
+    body.innerHTML = isIos() && !isStandalone()
+      ? '<p class="acct-wa-hint">On iPhone, add Shamba Sokoni to your Home Screen first: tap the Share button <b>⬆</b> in Safari, then <b>Add to Home Screen</b>. Open it from there and come back here to turn notifications on.</p>'
+      : '<p class="acct-wa-hint">This browser can\'t show notifications. Try Chrome on Android.</p>';
+    return;
+  }
+  if (Notification.permission === 'denied') {
+    body.innerHTML = '<p class="acct-wa-hint">Notifications are blocked for this site. To allow them, tap the lock or ⓘ icon next to the web address, open <b>Permissions</b> or <b>Site settings</b>, and allow Notifications.</p>';
+    return;
+  }
+  currentPushSubscription().then(function(sub) {
+    var prefs = pushPrefs();
+    if (!sub) {
+      body.innerHTML = '<p class="acct-wa-hint" style="margin-bottom:10px">Get a notification on this phone when farmers post updates' + (CURRENT_USER ? ' and when someone orders your produce' : '') + ', even when the site is closed.</p>' +
+        '<button class="btn-primary" style="width:100%;height:46px;justify-content:center" onclick="enablePush()"><svg class=ic aria-hidden=true><use href=#i-bell></use></svg> Turn on notifications</button>';
+      return;
+    }
+    body.innerHTML =
+      '<div class="push-on"><svg class=ic aria-hidden=true><use href=#i-circle-check></use></svg> On for this phone</div>' +
+      '<label class="push-pref"><input type="checkbox" ' + (prefs.feed ? 'checked' : '') + ' onchange="setPushPref(\'feed\', this.checked)"> New Farmer Updates posts</label>' +
+      (CURRENT_USER ? '<label class="push-pref"><input type="checkbox" ' + (prefs.orders ? 'checked' : '') + ' onchange="setPushPref(\'orders\', this.checked)"> New orders for my produce</label>' : '') +
+      '<button class="ml-btn" style="margin-top:8px" onclick="disablePush()">Turn off</button>';
+  });
+}
+// "Notify me" button in the Farmer Updates panel, shown until notifications are on.
+function renderFeedPushBtn() {
+  var btn = document.getElementById('feedPushBtn');
+  if (!btn) return;
+  if (!pushSupported() || Notification.permission === 'denied') { btn.style.display = 'none'; return; }
+  currentPushSubscription().then(function(sub) { btn.style.display = sub ? 'none' : ''; });
+}
+// Links from a notification: /?open=updates or /?open=orders
+function handleOpenParam() {
+  var params = new URLSearchParams(location.search);
+  var open = params.get('open');
+  if (!open) return;
+  params.delete('open');
+  history.replaceState(null, '', location.pathname + (params.toString() ? '?' + params : '') + location.hash);
+  if (open === 'updates' && typeof openFarmerFeedFab === 'function') openFarmerFeedFab();
+  if (open === 'orders' && typeof showPage === 'function') showPage('orders');
+}
+window.addEventListener('load', function() {
+  setTimeout(handleOpenParam, 300);
+  if (pushSupported() && Notification.permission === 'granted') setTimeout(syncPushSubscription, 4000);
+});

@@ -2185,3 +2185,9 @@ label.ml-btn { cursor:pointer; }
 #sellPhotoGroup .farm-field-hint a { color:var(--green); font-weight:700; }
 .fp-seen { display:flex; align-items:center; gap:5px; margin-top:7px; font-size:11.5px; color:var(--grey-text); font-weight:700; }
 .fp-seen .ic { width:14px; height:14px; }
+
+/* Phone notifications */
+.push-on { display:flex; align-items:center; gap:6px; font-weight:800; color:#0E6B3D; font-size:13.5px; margin-bottom:8px; }
+.push-pref { display:flex; align-items:center; gap:8px; font-size:13.5px; padding:6px 0; cursor:pointer; }
+.push-pref input { width:18px; height:18px; accent-color:#16A863; }
+.ffo-notify { margin-left:auto; margin-right:8px; display:inline-flex; align-items:center; gap:5px; height:30px; padding:0 11px; border-radius:100px; border:1.5px solid #cfe6d6; background:#fff; color:#0E6B3D; font-family:inherit; font-size:12px; font-weight:800; cursor:pointer; }

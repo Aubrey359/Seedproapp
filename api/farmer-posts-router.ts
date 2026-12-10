@@ -4,6 +4,7 @@ import { createRouter, publicQuery, authedQuery } from "./middleware";
 import { farmerPosts, listings, users, nextSeq, postViews } from "@db/schema";
 import { checkRateLimit } from "./lib/rate-limit";
 import { clientIp } from "./lib/payment-guard";
+import { sendPush } from "./lib/push";
 
 // Same reasoning as the OTP resend cooldown elsewhere — not abuse-proofing
 // against a hostile actor, just stopping an accidental double-tap or a
@@ -163,6 +164,18 @@ export const farmerPostsRouter = createRouter({
         cropName: cropName ?? null,
         updateType: input.action === "none" ? "note" : input.action,
       });
+
+      // Phone notification to everyone who turned them on (not the author).
+      // Fire-and-forget: posting shouldn't wait on push services.
+      sendPush(
+        { feed: true, userId: { $ne: ctx.user.id } },
+        {
+          title: `${ctx.user.name || "A farmer"} posted an update`,
+          body: input.content,
+          url: "/?open=updates",
+          tag: "farmer-updates",
+        },
+      ).catch(() => {});
 
       return { id };
     }),

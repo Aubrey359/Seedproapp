@@ -441,6 +441,31 @@ const postViewSchema = new Schema(
 postViewSchema.index({ postId: 1, viewerKey: 1 }, { unique: true });
 export const postViews = model("PostView", postViewSchema);
 
+// ─── Phone (web push) notifications ───
+// One row per phone/browser that turned notifications on. userId is set
+// when they were signed in (needed for "new order" notices to a farmer).
+const pushSubscriptionSchema = new Schema(
+  {
+    endpoint: { type: String, required: true, unique: true },
+    keys: { p256dh: { type: String, required: true }, auth: { type: String, required: true } },
+    userId: { type: Number, index: true },
+    feed: { type: Boolean, default: true },   // new Farmer Updates posts
+    orders: { type: Boolean, default: true }, // new orders on my listings
+    lastError: String,
+  },
+  { timestamps: true },
+);
+export const pushSubscriptions = model("PushSubscription", pushSubscriptionSchema);
+
+// The key pair that signs our push messages (VAPID). Made once, on first
+// use, and kept here so it survives restarts. Never sent to browsers
+// except the public half.
+const pushKeysSchema = new Schema(
+  { name: { type: String, required: true, unique: true }, publicKey: String, privateKey: String },
+  { timestamps: true },
+);
+export const pushKeys = model("PushKeys", pushKeysSchema);
+
 // ─── Price Alerts ───
 const priceAlertSchema = new Schema(
   {

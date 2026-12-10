@@ -11,6 +11,8 @@ import { requireSellerTerms } from "./lib/seller-terms";
 import { payoutState, openDisputeOrderIds, maybeAutoVerifyFarmer } from "./lib/payouts";
 import { checkRateLimit } from "./lib/rate-limit";
 import { isSafeImageDataUrl } from "./lib/avatar";
+import { sendPush } from "./lib/push";
+import { displayName, qtyText } from "./lib/selling-units";
 import { findRecentDuplicate, sellerSetStatus, sellerRemoveListing } from "./lib/my-listings";
 
 // Per-user limits so one account can't flood the marketplace.
@@ -22,6 +24,19 @@ const listingPhotos = z
   )
   .min(1, { message: "Please add a photo of your produce" })
   .max(1);
+
+// Phone notification to the farmer when someone orders their produce.
+function notifyFarmerOfOrder(listing: any, quantity: number, buyer: any) {
+  sendPush(
+    { userId: listing.farmerId, orders: true },
+    {
+      title: "New order 🎉",
+      body: `${buyer?.name || "A buyer"} ordered ${qtyText(quantity, listing.quantityUnit || "kg")} of ${displayName(listing.cropName, listing.variety)}. Open My Orders to confirm it.`,
+      url: "/?open=orders",
+      tag: `order-${listing.id}`,
+    },
+  ).catch(() => {});
+}
 
 function limit(key: string, max: number, windowMs: number, what: string) {
   if (!checkRateLimit(key, max, windowMs)) {
@@ -286,6 +301,7 @@ export const marketRouter = createRouter({
           status: "pending",
         });
         orderIds.push(id);
+        notifyFarmerOfOrder(listing, item.quantity, ctx.user);
       }
 
       if (!orderIds.length) throw new Error("None of the items in your cart are available anymore");
@@ -478,6 +494,7 @@ export const marketRouter = createRouter({
         notes: input.notes ?? null,
         status: "pending",
       });
+      notifyFarmerOfOrder(listing, input.quantity, ctx.user);
 
       return { id };
     }),
