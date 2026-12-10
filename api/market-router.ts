@@ -13,7 +13,7 @@ import { checkRateLimit } from "./lib/rate-limit";
 import { isSafeImageDataUrl } from "./lib/avatar";
 import { sendPush } from "./lib/push";
 import { displayName, qtyText } from "./lib/selling-units";
-import { findRecentDuplicate, sellerSetStatus, sellerRemoveListing } from "./lib/my-listings";
+import { findExistingDuplicate, removeDuplicateListings, sellerSetStatus, sellerRemoveListing } from "./lib/my-listings";
 
 // Per-user limits so one account can't flood the marketplace.
 // Every listing needs one real photo of the produce (a small JPEG/PNG/WebP
@@ -233,7 +233,7 @@ export const marketRouter = createRouter({
     .mutation(async ({ ctx, input }) => {
       limit(`listing:${ctx.user.id}`, 10, 60 * 60 * 1000, "listings");
       await requireSellerTerms(ctx.user, input.acceptSellerTerms);
-      const dup = await findRecentDuplicate(ctx.user.id, input);
+      const dup = await findExistingDuplicate(ctx.user.id, input);
       if (dup) return { id: dup.id, status: dup.status, duplicate: true };
       const crop: any = await crops.findOne({ name: input.cropName }).lean();
       const cropId = crop?.id ?? 1;
@@ -345,8 +345,8 @@ export const marketRouter = createRouter({
       if (!farmer.name && input.farmerName.trim()) updates.name = input.farmerName.trim();
       if (farmer.userType !== "farmer") updates.userType = "farmer";
       if (Object.keys(updates).length) await users.updateOne({ id: farmer.id }, { $set: updates });
-      // Same listing sent twice (double tap, form resubmitted)? Don't post it again.
-      const dup = await findRecentDuplicate(farmer.id, input);
+      // Already have this exact listing for sale? Don't post it again.
+      const dup = await findExistingDuplicate(farmer.id, input);
       if (dup) return { id: dup.id, status: dup.status, duplicate: true };
       const crop: any = await crops.findOne({ name: input.cropName }).lean();
       const id = await nextSeq("listings");
@@ -415,6 +415,7 @@ export const marketRouter = createRouter({
     }),
 
   myListings: authedQuery.query(async ({ ctx }) => {
+    await removeDuplicateListings(ctx.user.id);
     return omitMongo(
       await listings.find({ farmerId: ctx.user.id, status: { $ne: "removed" } }).sort({ createdAt: -1 }).lean(),
     );
@@ -446,6 +447,7 @@ export const marketRouter = createRouter({
       const set: Record<string, unknown> = {};
       for (const [k, v] of Object.entries(fields)) if (v !== undefined) set[k] = v === "" ? null : v;
       if (Object.keys(set).length) await listings.updateOne({ id, farmerId: ctx.user.id }, { $set: set });
+      await removeDuplicateListings(ctx.user.id); // an edit can make two listings the same
       return { ok: true };
     }),
 

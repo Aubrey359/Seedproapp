@@ -17,7 +17,7 @@ import { alertBuyersOfListing } from "./notify";
 import { initialListingStatus } from "../lib/listing-review";
 import { hasAcceptedSellerTerms, recordSellerTermsAcceptance } from "../lib/seller-terms";
 import { generateAdvisoryResponse } from "../advisory-router";
-import { sellerRemoveListing, sellerSetStatus } from "../lib/my-listings";
+import { sellerRemoveListing, sellerSetStatus, findExistingDuplicate } from "../lib/my-listings";
 import { displayName, parsePrice, priceForText, qtyText, unitIn, unitName, varietiesFor } from "../lib/selling-units";
 
 function titleCase(s: string): string {
@@ -257,6 +257,11 @@ async function route(user: any, session: any, msg: string, photo?: string | null
       return "One more thing: send a *photo* of your produce 📷 before we publish.";
     }
     if (lower === "yes" || lower === "y") {
+      const dup = await findExistingDuplicate(user.id, draft);
+      if (dup) {
+        await setSession(session.phone, "idle", {});
+        return `You already have this listing (#${dup.id}), so I didn't post it again. Reply *MY LISTINGS* to see it, or *SELL* to list something different.`;
+      }
       if (!hasAcceptedSellerTerms(user)) await recordSellerTermsAcceptance(user.id);
       const crop: any = await crops.findOne({ name: draft.cropName }).lean();
       const id = await nextSeq("listings");

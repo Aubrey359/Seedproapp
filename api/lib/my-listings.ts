@@ -1,25 +1,78 @@
 // A seller managing their own listings: duplicate guard, edit, sold, remove.
 import { listings, orders } from "@db/schema";
 
-// The same farmer posting the same produce, amount and price again within
-// this window is almost always a double tap or a resubmitted form.
-const DUPLICATE_WINDOW_MS = 30 * 60 * 1000;
+// Two listings are duplicates when the same account has the same produce
+// (crop and type), the same amount, unit, price and place, and both are
+// still for sale. Posting one again is almost always a mistake (double tap,
+// resubmitted form, posted twice). To sell more, sellers edit the listing.
+const FOR_SALE = ["active", "pending"];
+const norm = (v: unknown) => (v == null || v === "" ? null : String(v).trim().toLowerCase());
+function sameListing(a: any, b: any): boolean {
+  return (
+    norm(a.cropName) === norm(b.cropName) &&
+    norm(a.variety) === norm(b.variety) &&
+    Number(a.quantity) === Number(b.quantity) &&
+    (norm(a.quantityUnit) || "kg") === (norm(b.quantityUnit) || "kg") &&
+    (Number(a.packSize) || 1) === (Number(b.packSize) || 1) &&
+    Number(a.expectedPrice) === Number(b.expectedPrice) &&
+    norm(a.location) === norm(b.location)
+  );
+}
 
-export async function findRecentDuplicate(farmerId: number, l: {
-  cropName: string; variety?: string | null; quantity: number; quantityUnit?: string; packSize?: number; expectedPrice: number;
+// Before creating a listing: is the same one already for sale?
+export async function findExistingDuplicate(farmerId: number, l: {
+  cropName: string; variety?: string | null; quantity: number; quantityUnit?: string; packSize?: number; expectedPrice: number; location: string;
 }): Promise<any | null> {
-  return listings
-    .findOne({
-      farmerId,
-      cropName: l.cropName,
-      quantity: l.quantity,
-      quantityUnit: l.quantityUnit || "kg",
-      expectedPrice: l.expectedPrice,
-      status: { $in: ["active", "pending"] },
-      createdAt: { $gte: new Date(Date.now() - DUPLICATE_WINDOW_MS) },
-    })
-    .lean()
-    .then((r: any) => (r && (r.variety || null) === (l.variety || null) && (r.packSize || 1) === (l.packSize || 1) ? r : null));
+  const rows: any[] = await listings
+    .find({ farmerId, cropName: l.cropName, expectedPrice: l.expectedPrice, quantity: l.quantity, status: { $in: FOR_SALE } })
+    .sort({ createdAt: 1 })
+    .lean();
+  return rows.find((r) => sameListing(r, l)) || null;
+}
+
+// Removes duplicate listings that already exist, for one account or for
+// everyone. In each group of duplicates it keeps the one with open orders,
+// else the one with a photo, else the first posted. A listing with open
+// orders is never removed. Returns how many were removed.
+export async function removeDuplicateListings(farmerId?: number): Promise<number> {
+  const match: any = { status: { $in: FOR_SALE } };
+  if (farmerId != null) match.farmerId = farmerId;
+  // Cheap first pass in the database: same account, crop, amount and price.
+  const groups: any[] = await listings.aggregate([
+    { $match: match },
+    { $group: { _id: { f: "$farmerId", c: "$cropName", q: "$quantity", p: "$expectedPrice" }, n: { $sum: 1 } } },
+    { $match: { n: { $gt: 1 } } },
+  ]);
+  let removed = 0;
+  for (const g of groups) {
+    const rows: any[] = await listings
+      .find({ farmerId: g._id.f, cropName: g._id.c, quantity: g._id.q, expectedPrice: g._id.p, status: { $in: FOR_SALE } })
+      .sort({ createdAt: 1 })
+      .lean();
+    const openCounts = new Map<number, number>();
+    for (const r of rows) {
+      openCounts.set(r.id, await orders.countDocuments({ listingId: r.id, status: { $in: ["pending", "confirmed", "in_transit"] } }));
+    }
+    const left = [...rows];
+    while (left.length > 1) {
+      const head = left.shift()!;
+      const same = [head, ...left.filter((r) => sameListing(r, head))];
+      for (const r of same.slice(1)) left.splice(left.indexOf(r), 1);
+      if (same.length < 2) continue;
+      const score = (r: any) => (openCounts.get(r.id)! > 0 ? 4 : 0) + (r.images?.length ? 2 : 0) + (r.status === "active" ? 1 : 0);
+      const keep = [...same].sort((a, b) => score(b) - score(a) || +new Date(a.createdAt) - +new Date(b.createdAt))[0];
+      for (const r of same) {
+        if (r.id === keep.id || openCounts.get(r.id)! > 0) continue;
+        await listings.updateOne(
+          { id: r.id, status: { $in: FOR_SALE } },
+          { $set: { status: "removed", removedAt: new Date(), removedReason: `duplicate of #${keep.id}` } },
+        );
+        removed++;
+      }
+    }
+  }
+  if (removed) console.log(`[listings] removed ${removed} duplicate listing(s)${farmerId != null ? ` for farmer #${farmerId}` : ""}`);
+  return removed;
 }
 
 // Which status a seller may move their own listing to, from where.

@@ -198,6 +198,7 @@ const listingSchema = new Schema(
     // "removed" = the seller deleted it (kept so past orders still show what was bought).
     status: { type: String, enum: ["active", "pending", "rejected", "sold", "reserved", "expired", "removed"], default: "active" },
     removedAt: Date,
+    removedReason: String, // e.g. "duplicate of #12" when removed automatically
   },
   { timestamps: true, toJSON },
 );

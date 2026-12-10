@@ -27,6 +27,7 @@ import {
 import { checkAndFirePriceAlerts } from "./prices-router";
 import { activatePendingListingsOf } from "./lib/listing-review";
 import { alertBuyersOfListing } from "./whatsapp/notify";
+import { removeDuplicateListings } from "./lib/my-listings";
 import { payoutState, openDisputeOrderIds } from "./lib/payouts";
 
 const SETTINGS_FIELDS = [
@@ -255,6 +256,14 @@ admin.post(
       alertBuyersOfListing({ ...before, status }).catch(() => {});
     }
     return c.json({ dbConnected: true, ok: true });
+  }),
+);
+
+admin.post(
+  "/listings/dedupe",
+  guard(async (c) => {
+    const removed = await removeDuplicateListings();
+    return c.json({ dbConnected: true, ok: true, removed });
   }),
 );
 

@@ -312,6 +312,13 @@ if (env.isProduction || process.env.PORT) {
   const { serveStaticFiles } = await import("./lib/vite");
   serveStaticFiles(app);
 
+  // Tidy up duplicate listings (same account, same produce, amount, price
+  // and place) shortly after start and then every 6 hours.
+  const { removeDuplicateListings } = await import("./lib/my-listings");
+  const dedupe = () => connectDb().then(() => removeDuplicateListings()).catch((err) => console.error("[dedupe]", err));
+  setTimeout(dedupe, 30_000);
+  setInterval(dedupe, 6 * 60 * 60 * 1000);
+
   const port = parseInt(process.env.PORT || "3000");
   serve({ fetch: app.fetch, port }, () => {
     console.log(`Server running on http://localhost:${port}/`);
