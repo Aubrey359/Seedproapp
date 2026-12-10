@@ -2646,7 +2646,7 @@ function openWA(cropName, phone, farmerName) {
     'Habari ' + (farmerName || '') + ', I am interested in your ' + cropName + ' on Shamba Sokoni. Is it still available?');
 }
 function openBlog(url) { window.location.href = url || 'blog.html'; }
-/* ── BLOG (fertilizer ads + agricultural events, admin-managed) ── */
+/* ── BLOG (paid farm-product ads + agricultural events, admin-managed) ── */
 var BLOG_TAB = '';
 function setBlogTab(el) {
   document.querySelectorAll('.blog-tab').forEach(function(b){b.classList.remove('active');});
@@ -2669,7 +2669,7 @@ function openAnnouncementCta(el) {
 function announcementCardHTML(a) {
   var isEvent = a.type === 'event';
   var imgHTML = a.imageUrl ? '<img class="blog-photo" src="' + escChat(a.imageUrl) + '" alt="" loading="lazy" onerror="this.remove()">' : '';
-  var catLabel = isEvent ? 'Event' : (a.sponsorName || 'Fertilizer Deal');
+  var catLabel = isEvent ? 'Event' : (a.sponsorName || 'Sponsored');
   var footHTML;
   if (isEvent) {
     var metaBits = [];
@@ -2681,7 +2681,7 @@ function announcementCardHTML(a) {
   }
   var clickable = !isEvent && a.ctaUrl;
   return '<div class="blog-card"' + (clickable ? ' data-cta-url="' + escChat(a.ctaUrl) + '" onclick="openAnnouncementCta(this)"' : ' style="cursor:default"') + '>' +
-    '<div class="blog-card-img"><span class="bc-emoji">' + (isEvent ? '<svg class=ic aria-hidden=true><use href=#i-calendar></use></svg>' : '<svg class=ic aria-hidden=true><use href=#i-flask-conical></use></svg>') + '</span>' + imgHTML + '</div>' +
+    '<div class="blog-card-img"><span class="bc-emoji">' + (isEvent ? '<svg class=ic aria-hidden=true><use href=#i-calendar></use></svg>' : '<svg class=ic aria-hidden=true><use href=#i-package></use></svg>') + '</span>' + imgHTML + '</div>' +
     '<div class="blog-card-body">' +
       '<span class="blog-card-cat">' + escChat(catLabel) + '</span>' +
       '<h3>' + escChat(a.title) + '</h3>' +
@@ -2691,6 +2691,16 @@ function announcementCardHTML(a) {
   '</div>';
 }
 
+// Invite for companies to buy advertising space on the Blog page.
+function advertiseHereHTML(empty) {
+  var wa = 'https://wa.me/254794446287?text=' + encodeURIComponent('Habari Shamba Sokoni, I would like to advertise our farm products on your website.');
+  return '<div class="advertise-here' + (empty ? ' big' : '') + '">' +
+    '<div class="ah-icon"><svg class=ic aria-hidden=true><use href=#i-megaphone></use></svg></div>' +
+    '<h3>' + (empty ? 'Advertise your farm products here' : 'Want your products here too?') + '</h3>' +
+    '<p>Seeds, fertilizer, animal feeds, chemicals or equipment — put them in front of farmers across Kenya who buy and sell on Shamba Sokoni.</p>' +
+    '<a class="ah-btn" href="' + wa + '" target="_blank" rel="noopener"><svg class=ic aria-hidden=true><use href=#i-message-circle></use></svg> Talk to us on WhatsApp</a>' +
+  '</div>';
+}
 function renderBlogPage() {
   var el = document.getElementById('blogContent');
   if (!el) return;
@@ -2701,13 +2711,12 @@ function renderBlogPage() {
     .then(function(d) {
       var rows = (d.result && d.result.data && d.result.data.json) || [];
       if (!rows.length) {
-        var emptyMsg = BLOG_TAB === 'event' ? 'No upcoming events posted yet — check back soon!'
-          : BLOG_TAB === 'ad' ? 'No fertilizer deals posted yet — check back soon!'
-          : 'Nothing posted yet — check back soon!';
-        el.innerHTML = '<p style="text-align:center;padding:40px 20px;color:var(--grey-text)">' + emptyMsg + '</p>';
+        el.innerHTML = (BLOG_TAB === 'event'
+          ? '<p style="text-align:center;padding:40px 20px;color:var(--grey-text)">No upcoming events posted yet — check back soon!</p>'
+          : '') + (BLOG_TAB === 'event' ? '' : advertiseHereHTML(true));
         return;
       }
-      el.innerHTML = '<div class="blog-grid">' + rows.map(announcementCardHTML).join('') + '</div>';
+      el.innerHTML = '<div class="blog-grid">' + rows.map(announcementCardHTML).join('') + '</div>' + (BLOG_TAB === 'event' ? '' : advertiseHereHTML(false));
     })
     .catch(function() {
       el.innerHTML = '<p style="text-align:center;padding:40px 20px;color:var(--grey-text)">Couldn\'t load right now. Try again shortly.</p>';

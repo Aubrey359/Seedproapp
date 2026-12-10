@@ -369,42 +369,25 @@ export async function seedCropGuides(): Promise<void> {
   );
 }
 
-// Gated independently, same reasoning as seedCropGuides() — backfills into
-// a database that predates this feature. Only ads are seeded: real SeedPro
-// Africa fertilizer products, reusing the same URLs/images the old
-// hardcoded blog cards linked to. No events are seeded — unlike a product
-// catalog, a fake "upcoming event" with an invented date would be
-// presenting made-up information as fact, so that list starts empty for
-// an admin to fill in with real ones via the admin panel.
+// The Blog page is advertising space that companies pay for, so nothing is
+// seeded into it any more. The three SeedPro fertilizer ads the site used to
+// seed are hidden once (not deleted, so an admin can switch one back on in
+// Admin → Blog); a marker in counters stops this from ever re-hiding them.
+const SEEDED_AD_URLS = [
+  "https://seedpro.co.ke/sure-n-vegetative-plus-the-best-high-nitrogen-fertilizer-for-maize-potatoes-bananas-and-vegetables-in-kenya/",
+  "https://seedpro.co.ke/calcitopper-for-potatoes-the-best-top-dressing-fertilizer-for-higher-yields-and-bigger-tubers/",
+  "https://seedpro.co.ke/best-fertilizers-in-kenya-for-maximum-crop-yields-why-seedpro-organo-mineral-fertilizers-are-transforming-modern-farming/",
+];
 export async function seedAnnouncements(): Promise<void> {
-  const existing = await announcements.estimatedDocumentCount();
-  if (existing > 0) return;
-
-  const adData = [
-    {
-      type: "ad", title: "Sure N Vegetative Plus+",
-      description: "High-nitrogen fertilizer for maize, potatoes, bananas and vegetables — builds strong vegetative growth before flowering.",
-      imageUrl: "/images/blog-fertilizer.jpg", sponsorName: "SeedPro Africa", ctaLabel: "Shop Now",
-      ctaUrl: "https://seedpro.co.ke/sure-n-vegetative-plus-the-best-high-nitrogen-fertilizer-for-maize-potatoes-bananas-and-vegetables-in-kenya/",
-      active: true,
-    },
-    {
-      type: "ad", title: "CalciTopper for Potatoes",
-      description: "The top-dressing fertilizer more Kenyan potato farmers are switching to for bigger tubers and higher yields.",
-      imageUrl: "/images/crop-potato.jpg", sponsorName: "SeedPro Africa", ctaLabel: "Learn More",
-      ctaUrl: "https://seedpro.co.ke/calcitopper-for-potatoes-the-best-top-dressing-fertilizer-for-higher-yields-and-bigger-tubers/",
-      active: true,
-    },
-    {
-      type: "ad", title: "SeedPro Organo-Mineral Fertilizers",
-      description: "Why more Kenyan farmers are switching for maximum crop yields — organo-mineral fertilizer built for local soils.",
-      imageUrl: "/images/blog-fertilizer.jpg", sponsorName: "SeedPro Africa", ctaLabel: "Shop Now",
-      ctaUrl: "https://seedpro.co.ke/best-fertilizers-in-kenya-for-maximum-crop-yields-why-seedpro-organo-mineral-fertilizers-are-transforming-modern-farming/",
-      active: true,
-    },
-  ];
-  await announcements.insertMany(adData.map((a, i) => ({ ...a, id: i + 1 })));
-  await counters.updateOne({ _id: "announcements" }, { $set: { seq: adData.length } }, { upsert: true });
-
-  console.log(`✅ Seeded announcements: ${adData.length} fertilizer ads, 0 events (add real ones via the admin panel)`);
+  const marker = await counters.findOneAndUpdate(
+    { _id: "blogSeedAdsHidden" as any },
+    { $setOnInsert: { seq: 1 } },
+    { upsert: true, new: false },
+  );
+  if (marker) return; // already done once
+  const r = await announcements.updateMany(
+    { type: "ad", sponsorName: "SeedPro Africa", ctaUrl: { $in: SEEDED_AD_URLS } },
+    { $set: { active: false } },
+  );
+  if (r.modifiedCount) console.log(`✅ Hid ${r.modifiedCount} built-in blog ads — the Blog is now paid advertising space`);
 }

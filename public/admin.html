@@ -833,7 +833,7 @@
     }
     function announcementsView(){
       var cards = ANN_DATA.map(announcementCardHTML).join('') + newAnnouncementCardHTML();
-      return panel('Fertilizer ads &amp; agricultural events <span class="muted" style="font-weight:600;font-size:12px">— shown on the Blog page; past events drop off automatically, ads don\'t</span>',
+      return panel('Paid ads &amp; agricultural events <span class="muted" style="font-weight:600;font-size:12px">— shown on the Blog page; add an ad here once a company has paid. Past events drop off automatically, ads don\'t</span>',
         '<div style="padding:14px 18px;display:flex;flex-direction:column;gap:14px">'+cards+'</div>', false);
     }
     function announcementFieldsHTML(suf, a){
@@ -841,7 +841,7 @@
       var isEvent = a.type === 'event';
       return '<div class="mini">'+
           '<div class="settings-field"><label>Type</label><select class="settings-input" id="ann_type_'+suf+'">'+
-            '<option value="ad"'+(!isEvent?' selected':'')+'>Fertilizer ad</option>'+
+            '<option value="ad"'+(!isEvent?' selected':'')+'>Paid ad (company's farm products)</option>'+
             '<option value="event"'+(isEvent?' selected':'')+'>Agricultural event</option>'+
           '</select></div>'+
           '<div class="settings-field"><label>Visible on Blog page?</label><select class="settings-input" id="ann_active_'+suf+'">'+
@@ -863,7 +863,7 @@
         '</div>';
     }
     function announcementCardHTML(a){
-      var label = a.type === 'event' ? '<svg class=ic aria-hidden=true><use href=#i-calendar></use></svg> Event' : '<svg class=ic aria-hidden=true><use href=#i-flask-conical></use></svg> Fertilizer Ad';
+      var label = a.type === 'event' ? '<svg class=ic aria-hidden=true><use href=#i-calendar></use></svg> Event' : '<svg class=ic aria-hidden=true><use href=#i-megaphone></use></svg> Paid Ad';
       if (a.active === false) label += ' <span class="tag t-grey">hidden</span>';
       return '<div class="panel" style="margin-bottom:0"><div class="panel-h">'+label+'</div>'+
         '<div style="padding:14px 18px;display:flex;flex-direction:column;gap:10px">'+
