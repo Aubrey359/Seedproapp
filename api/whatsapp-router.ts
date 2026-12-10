@@ -4,6 +4,8 @@ import { env } from "./lib/env";
 import { connectDb } from "./lib/db";
 import { handleMessage } from "./whatsapp/bot";
 import { sendWhatsApp } from "./whatsapp/send";
+import { fetchMetaPhoto, fetchTwilioPhoto } from "./whatsapp/media";
+import { isSafeImageDataUrl } from "./lib/avatar";
 import { isAdminRequest } from "./lib/admin-auth";
 
 const wa = new Hono();
@@ -32,8 +34,12 @@ wa.post("/webhook", async (c) => {
       const form = await c.req.parseBody();
       const from = String(form.From ?? "").replace(/^whatsapp:/, "");
       const text = String(form.Body ?? "");
+      // A photo comes as MediaUrl0 (+ its type); undefined means plain text.
+      const photo = Number(form.NumMedia || 0) > 0
+        ? await fetchTwilioPhoto(String(form.MediaUrl0 ?? ""), String(form.MediaContentType0 ?? ""))
+        : undefined;
       if (from) {
-        const reply = await handleMessage(from, text);
+        const reply = await handleMessage(from, text, photo);
         await sendWhatsApp(from, reply);
       }
       // Empty TwiML response — the actual reply is sent via sendWhatsApp() above.
@@ -47,9 +53,12 @@ wa.post("/webhook", async (c) => {
 
     for (const m of messages) {
       const from: string | undefined = m.from;
-      const text: string = m.text?.body || m.button?.text || m.interactive?.list_reply?.title || "";
+      const text: string = m.text?.body || m.button?.text || m.interactive?.list_reply?.title || m.image?.caption || "";
+      // A photo (or an image sent as a document) comes as a media id.
+      const mediaId = m.type === "image" ? m.image?.id : m.type === "document" && /^image\//.test(m.document?.mime_type || "") ? m.document?.id : undefined;
+      const photo = mediaId ? await fetchMetaPhoto(String(mediaId)) : m.type === "document" || m.type === "sticker" ? null : undefined;
       if (from) {
-        const reply = await handleMessage(from, text);
+        const reply = await handleMessage(from, text, photo);
         await sendWhatsApp(from, reply);
       }
     }
@@ -65,8 +74,10 @@ wa.post("/webhook", async (c) => {
 wa.post("/simulate", async (c) => {
   if (!(await isAdminRequest(c.req.raw.headers, c.req.query("key")))) return c.json({ error: "Unauthorized" }, 401);
   await connectDb();
-  const { phone, text } = await c.req.json().catch(() => ({}));
-  const reply = await handleMessage(String(phone || "254700000001"), String(text || ""));
+  const { phone, text, image } = await c.req.json().catch(() => ({}));
+  // The admin simulator can attach a photo (a data URL) to test the SELL flow.
+  const photo = image === undefined ? undefined : typeof image === "string" && isSafeImageDataUrl(image, 600_000) ? image : null;
+  const reply = await handleMessage(String(phone || "254700000001"), String(text || ""), photo);
   return c.json({ reply });
 });
 

@@ -154,7 +154,26 @@ async function setSession(phone: string, step: string, draft: any) {
   await botSessions.updateOne({ phone }, { $set: { step, draft } });
 }
 
-async function route(user: any, session: any, msg: string): Promise<string> {
+// The "please confirm" message, shown once the photo is in.
+function confirmText(user: any, draft: any): string {
+  return (
+    `Please confirm your listing:\n\n` +
+    `📦 ${plural(draft.quantity, draft.quantityUnit)} of *${displayName(draft.cropName, draft.variety)}*\n` +
+    `📍 ${draft.location}\n` +
+    `💰 ${priceText(draft.expectedPrice, draft.quantityUnit, draft.packSize)}\n` +
+    `📷 Photo attached\n\n` +
+    (hasAcceptedSellerTerms(user)
+      ? `Reply *YES* to publish, or *CANCEL* to discard.`
+      : `By replying *YES* you agree to our Seller Terms: you are responsible for your produce and your orders, and Shamba Sokoni is not liable for them. Read them at shambasokoni.com/terms.html#sellers\n\n` +
+        `Reply *YES* to agree and publish, or *CANCEL* to discard.`)
+  );
+}
+const PHOTO_UNREADABLE =
+  "Sorry, I couldn't open that photo. Please send it again as a normal photo (JPG or PNG), not as a document.";
+
+// `photo`: undefined = a text message; a data URL = the farmer sent a photo
+// we could read; null = they sent one we couldn't (wrong type, too big).
+async function route(user: any, session: any, msg: string, photo?: string | null): Promise<string> {
   const lower = msg.toLowerCase().trim();
   const step = session.step || "idle";
   const draft = session.draft || {};
@@ -162,6 +181,14 @@ async function route(user: any, session: any, msg: string): Promise<string> {
   if (lower === "cancel" || lower === "stop") {
     await setSession(session.phone, "idle", {});
     return "Cancelled. Reply *SELL* to list produce, *PRICES* for prices, or *HELP*.";
+  }
+
+  // A photo that arrives before we ask for it.
+  if (photo !== undefined && step !== "ask_photo" && step !== "confirm") {
+    if (photo === null) return PHOTO_UNREADABLE;
+    return step === "idle"
+      ? "📷 Nice photo! To sell produce, reply *SELL* first. I'll ask for the photo at the end."
+      : "📷 Thanks! I'll ask for the photo in a moment. Please answer the question above first.";
   }
 
   // ── Sell flow ──
@@ -202,19 +229,33 @@ async function route(user: any, session: any, msg: string): Promise<string> {
     const p = parsed.price;
     draft.expectedPrice = p;
     draft.packSize = parsed.packSize;
-    await setSession(session.phone, "confirm", draft);
+    await setSession(session.phone, "ask_photo", draft);
     return (
-      `Please confirm your listing:\n\n` +
-      `📦 ${plural(draft.quantity, draft.quantityUnit)} of *${displayName(draft.cropName, draft.variety)}*\n` +
-      `📍 ${draft.location}\n` +
-      `💰 ${priceText(p, draft.quantityUnit, draft.packSize)}\n\n` +
-      (hasAcceptedSellerTerms(user)
-        ? `Reply *YES* to publish, or *CANCEL* to discard.`
-        : `By replying *YES* you agree to our Seller Terms: you are responsible for your produce and your orders, and Shamba Sokoni is not liable for them. Read them at shambasokoni.com/terms.html#sellers\n\n` +
-          `Reply *YES* to agree and publish, or *CANCEL* to discard.`)
+      `${priceText(p, draft.quantityUnit, draft.packSize)} 👍\n\n` +
+      `Now send a *photo* of your ${displayName(draft.cropName, draft.variety)} 📷\n` +
+      `A clear picture of the real produce. Buyers don't buy without seeing it, so every listing needs one.`
     );
   }
+  if (step === "ask_photo") {
+    if (photo === null) return PHOTO_UNREADABLE;
+    if (!photo) {
+      return "Please send a *photo* of your produce: tap 📎 or 📷 in WhatsApp and pick a picture. Listings can't be posted without one.\n\nReply *CANCEL* to stop.";
+    }
+    draft.image = photo;
+    await setSession(session.phone, "confirm", draft);
+    return confirmText(user, draft);
+  }
   if (step === "confirm") {
+    if (photo === null) return PHOTO_UNREADABLE;
+    if (photo) {
+      draft.image = photo;
+      await setSession(session.phone, "confirm", draft);
+      return "📷 Photo changed.\n\n" + confirmText(user, draft);
+    }
+    if ((lower === "yes" || lower === "y") && !draft.image) {
+      await setSession(session.phone, "ask_photo", draft);
+      return "One more thing: send a *photo* of your produce 📷 before we publish.";
+    }
     if (lower === "yes" || lower === "y") {
       if (!hasAcceptedSellerTerms(user)) await recordSellerTermsAcceptance(user.id);
       const crop: any = await crops.findOne({ name: draft.cropName }).lean();
@@ -230,6 +271,7 @@ async function route(user: any, session: any, msg: string): Promise<string> {
         expectedPrice: draft.expectedPrice,
         variety: draft.variety || undefined,
         packSize: draft.packSize || 1,
+        images: [draft.image],
         status: initialListingStatus(user),
       };
       await listings.create(newListing);
@@ -315,7 +357,8 @@ async function route(user: any, session: any, msg: string): Promise<string> {
 }
 
 // Entry point: process one inbound message from `phone`, return the reply text.
-export async function handleMessage(phone: string, text: string): Promise<string> {
+// `photo` as in route(): undefined for a plain text message.
+export async function handleMessage(phone: string, text: string, photo?: string | null): Promise<string> {
   const msg = (text || "").trim();
 
   // Find or create the farmer by phone (the WhatsApp number is their identity).
@@ -324,8 +367,8 @@ export async function handleMessage(phone: string, text: string): Promise<string
   let session: any = await botSessions.findOne({ phone });
   if (!session) session = await botSessions.create({ phone, userId: user.id, step: "idle", draft: {} });
 
-  await logMsg(user.id, "outgoing", msg); // farmer's inbound message
-  const reply = await route(user, session, msg);
+  await logMsg(user.id, "outgoing", photo !== undefined ? `[photo]${msg ? " " + msg : ""}` : msg); // farmer's inbound message
+  const reply = await route(user, session, msg, photo);
   await logMsg(user.id, "incoming", reply); // bot's reply
   return reply;
 }

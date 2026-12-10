@@ -24,7 +24,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&family=Lato:wght@400;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
-  <link rel="stylesheet" href="/site.css?v=20261210b" />
+  <link rel="stylesheet" href="/site.css?v=20261210d" />
   <style>
     .page { display: none; }
     .page.active { display: block; }
@@ -1189,13 +1189,15 @@
         <textarea id="fDesc" placeholder="Describe quality, variety, harvest date, delivery options…"></textarea>
       </div>
 
-      <!-- SCAN ATTACHMENT -->
-      <div class="form-group">
-        <label><svg class=ic aria-hidden=true><use href=#i-microscope></use></svg> Plant Health Check (Optional but recommended)</label>
-        <div class="scan-attach" id="scanAttach" onclick="showPage('scan')">
+      <!-- PRODUCT PHOTO (required) -->
+      <div class="form-group" id="sellPhotoGroup">
+        <label><svg class=ic aria-hidden=true><use href=#i-camera></use></svg> Photo of your produce *</label>
+        <input type="file" accept="image/*" id="fPhotoInput" hidden onchange="handleSellPhoto(this)" />
+        <div class="scan-attach" id="scanAttach" onclick="document.getElementById('fPhotoInput').click()">
           <div style="font-size:28px"><svg class=ic aria-hidden=true><use href=#i-camera></use></svg></div>
-          <p>Tap to check your crop and add a real photo.<br/>Listings with real photos earn 18% more on average.</p>
+          <p>Tap to take or choose a photo of the produce you're selling.<br/>Required: buyers only trust listings with a real photo.</p>
         </div>
+        <div class="farm-field-hint">Want Zao to check your crop's health too? <a href="#" onclick="showPage('scan');return false">Scan your plant</a> (optional).</div>
       </div>
 
       <label class="terms-check" id="sellTermsRow"><input type="checkbox" id="fAgreeTerms" /> <span>I agree to the <a href="/terms.html#sellers" target="_blank" rel="noopener">Seller Terms</a>: I am responsible for my produce and the orders I take, and Shamba Sokoni is not liable for them.</span></label>
@@ -1467,7 +1469,7 @@
 <div id="root"></div>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
-<script src="/site.js?v=20261210b" onerror="var s=document.createElement('script');s.src='public/site.js';document.head.appendChild(s)"></script>
+<script src="/site.js?v=20261210d" onerror="var s=document.createElement('script');s.src='public/site.js';document.head.appendChild(s)"></script>
 <script>
 // @ts-nocheck — browser glue. Shared helpers (renderHomeGrid, renderShopGrid, setCat,
 // showToast, updateCart, enterApp, toggleCart, checkout, etc.) are defined globally in
@@ -1610,6 +1612,7 @@ function shopCat(cat) {
 }
 
 function openFarmerFeedFab() {
+  if (typeof markFeedSeen === 'function') markFeedSeen();
   document.getElementById('farmerFeedOverlay').classList.add('open');
   document.getElementById('farmerFeedPanel').classList.add('open');
   if (typeof initFarmerFeed === 'function') initFarmerFeed();
@@ -1667,14 +1670,36 @@ function renderScanAttach() {
     el.classList.add('attached');
     el.innerHTML =
       '<img class="scan-attach-thumb" src="' + pending.photo + '" alt="" />' +
-      '<p>✓ <strong>' + pending.crop + '</strong> photo attached<br/>' +
-      '<span class="scan-attach-link" onclick="event.stopPropagation();clearPendingPhoto()">Remove photo</span></p>';
+      '<p>✓ <strong>' + escChat(pending.crop) + '</strong> photo attached<br/>' +
+      '<span class="muted">Tap to change</span> · <span class="scan-attach-link" onclick="event.stopPropagation();clearPendingPhoto()">Remove photo</span></p>';
   } else {
     el.classList.remove('attached');
     el.innerHTML =
       '<div style="font-size:28px"><svg class=ic aria-hidden=true><use href=#i-camera></use></svg></div>' +
-      '<p>Tap to check your crop and add a real photo.<br/>Listings with real photos earn 18% more on average.</p>';
+      '<p>Tap to take or choose a photo of the produce you\'re selling.<br/>Required: buyers only trust listings with a real photo.</p>';
   }
+}
+
+// Photo picked straight from the Sell form: shrink it and keep it as the
+// listing's photo (same place a Scan photo goes).
+function handleSellPhoto(input) {
+  var file = input.files && input.files[0];
+  input.value = '';
+  if (!file) return;
+  if (!/^image\//.test(file.type)) { showToast('Please choose a photo', 'warn'); return; }
+  var reader = new FileReader();
+  reader.onload = function(ev) {
+    compressImage(ev.target.result, 900, 0.7).then(function(img) {
+      return img.length > 390000 ? compressImage(img, 700, 0.55) : img;
+    }).then(function(img) {
+      var crop = (document.getElementById('fCrop') || {}).value || 'Produce';
+      try { sessionStorage.setItem(PENDING_PHOTO_KEY, JSON.stringify({ crop: crop, photo: img, ts: Date.now() })); }
+      catch (e) { showToast('Could not keep that photo. Try a smaller one.', 'error'); return; }
+      renderScanAttach();
+      showToast('Photo added', 'success');
+    });
+  };
+  reader.readAsDataURL(file);
 }
 
 function handleCapture(input) {
@@ -1790,6 +1815,13 @@ function submitListing() {
   if (!CURRENT_USER) { showToast('Please sign in with Google to publish your listing', 'info'); enterApp(); return; }
   var agreeBox = document.getElementById('fAgreeTerms');
   var needTerms = !CURRENT_USER.sellerTermsAccepted;
+  var photoCheck = getPendingPhoto();
+  if (!photoCheck || !photoCheck.photo) {
+    showToast('Please add a photo of your produce', 'warn');
+    var pg = document.getElementById('sellPhotoGroup');
+    if (pg) { pg.scrollIntoView({ behavior: 'smooth', block: 'center' }); pg.classList.add('needs-photo'); setTimeout(function(){ pg.classList.remove('needs-photo'); }, 2500); }
+    return;
+  }
   if (needTerms && !(agreeBox && agreeBox.checked)) { showToast('Please tick the box to agree to the Seller Terms', 'warn'); return; }
   var btn = document.querySelector('.submit-btn');
   btn.textContent = 'Publishing…';

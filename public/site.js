@@ -381,10 +381,11 @@ function farmerPostCardHTML(p) {
       ? '<span class="fp-tag sold_out"><svg class=ic aria-hidden=true><use href=#i-ban></use></svg> Sold Out' + (p.cropName ? ' — ' + escChat(p.cropName) : '') + '</span>'
       : '';
   var imageHTML = p.imageUrl ? '<img class="fp-photo" src="' + escChat(p.imageUrl) + '" alt="" loading="lazy" onerror="this.remove()">' : '';
-  return '<div class="farmer-post-card">' +
+  var isNew = FEED_PREV_SEEN && new Date(p.createdAt) > new Date(FEED_PREV_SEEN) && !(CURRENT_USER && p.farmerId === CURRENT_USER.id);
+  return '<div class="farmer-post-card' + (isNew ? ' fp-new' : '') + '">' +
     '<div class="fp-av">' + avatarInner + '</div>' +
     '<div class="fp-body">' +
-      '<div class="fp-head"><span class="fp-name">' + escChat(p.farmerName) + '</span><span class="fp-time">' + timeAgo(p.createdAt) + '</span></div>' +
+      '<div class="fp-head"><span class="fp-name">' + escChat(p.farmerName) + (isNew ? ' <span class="fp-new-tag">New</span>' : '') + '</span><span class="fp-time">' + timeAgo(p.createdAt) + '</span></div>' +
       '<div class="fp-content">' + escChat(p.content) + '</div>' +
       imageHTML +
       tagHTML +
@@ -3349,6 +3350,24 @@ function useMyLocation() {
    show what was bought. */
 var MY_LISTINGS = [];
 var EDIT_LISTING_ID = null;
+var EDIT_LISTING_PHOTO = null; // a new photo picked in the Edit popup
+function renderEditListingPhoto(src) {
+  var box = document.getElementById('elPhotoImg');
+  box.innerHTML = src ? '<img src="' + escChat(src) + '" alt="">' : '<span>No photo</span>';
+  document.getElementById('elPhotoBtnText').textContent = src ? 'Change photo' : 'Add photo';
+}
+function handleEditListingPhoto(input) {
+  var file = input.files && input.files[0];
+  input.value = '';
+  if (!file || !/^image\//.test(file.type)) return;
+  var reader = new FileReader();
+  reader.onload = function(ev) {
+    compressImage(ev.target.result, 900, 0.7).then(function(img) {
+      return img.length > 390000 ? compressImage(img, 700, 0.55) : img;
+    }).then(function(img) { EDIT_LISTING_PHOTO = img; renderEditListingPhoto(img); });
+  };
+  reader.readAsDataURL(file);
+}
 var LISTING_STATUS_LABELS = {
   active: ['Live', 'ml-live'], pending: ['Waiting for review', 'ml-wait'], rejected: ['Turned down', 'ml-off'],
   sold: ['Sold', 'ml-sold'], reserved: ['Reserved', 'ml-wait'], expired: ['Expired', 'ml-off']
@@ -3406,6 +3425,7 @@ function renderMyListingsCard() {
           '<div class="ml-meta">' + Number(l.quantity).toLocaleString() + ' ' + escChat(unitName(unit, l.quantity)) +
             ' · KSh ' + Number(l.expectedPrice).toLocaleString() + (pack > 1 ? ' for ' : '/') + escChat(priceUnitLabel(unit, pack)) +
             ' · ' + escChat(l.location || '') + '</div>' +
+          ((l.images && l.images.length) || l.status === 'rejected' ? '' : '<div class="ml-meta ml-warn">No photo yet. Tap Edit to add one so buyers trust it.</div>') +
           '<div class="ml-meta">#' + l.id + (l.createdAt ? ' · posted ' + new Date(l.createdAt).toLocaleDateString('en-GB', { day:'numeric', month:'short' }) : '') + '</div>' +
           '<div class="ml-actions">' + acts.join('') + '</div>' +
         '</div></div>';
@@ -3445,6 +3465,7 @@ function openEditListing(id) {
         '<button class="auth-close" onclick="closeEditListing()" aria-label="Close">✕</button>' +
         '<h2 class="auth-title">Edit listing</h2>' +
         '<p class="auth-sub" id="elName"></p>' +
+        '<div class="el-photo"><div class="el-photo-img" id="elPhotoImg"></div><label class="ml-btn"><input type="file" accept="image/*" hidden onchange="handleEditListingPhoto(this)"><svg class=ic aria-hidden=true><use href=#i-camera></use></svg> <span id="elPhotoBtnText">Change photo</span></label></div>' +
         '<div class="auth-field"><label>Type / specification <span style="font-weight:400">(optional)</span></label><input id="elVariety" maxlength="40" list="elVarietyList" placeholder="e.g. Green maize"><datalist id="elVarietyList"></datalist></div>' +
         '<div class="el-row">' +
           '<div class="auth-field"><label>Quantity</label><input id="elQty" type="number" min="1" inputmode="decimal"></div>' +
@@ -3458,6 +3479,8 @@ function openEditListing(id) {
     document.body.appendChild(m);
   }
   document.getElementById('elName').textContent = l.cropName + ' · #' + l.id;
+  EDIT_LISTING_PHOTO = null;
+  renderEditListingPhoto((l.images && l.images[0]) || null);
   document.getElementById('elVariety').value = l.variety || '';
   document.getElementById('elVarietyList').innerHTML = (VARIETY_SUGGESTIONS[l.cropName] || []).map(function(v){ return '<option value="' + escChat(v) + '">'; }).join('');
   document.getElementById('elQty').value = l.quantity;
@@ -3500,7 +3523,8 @@ function saveEditListing() {
     variety: document.getElementById('elVariety').value.trim() || null,
     expectedPrice: price,
     location: loc,
-    description: document.getElementById('elDesc').value.trim() || null
+    description: document.getElementById('elDesc').value.trim() || null,
+    images: EDIT_LISTING_PHOTO ? [EDIT_LISTING_PHOTO] : undefined
   })
   .then(function(){ closeEditListing(); afterListingChange('Listing updated'); })
   .catch(function(e){ showToast(e.message, 'error'); })
@@ -3567,3 +3591,86 @@ function removeProfilePhoto() {
     })
     .catch(function(e) { showToast(e.message || 'Could not remove photo', 'error'); });
 }
+
+
+/* ── Farmer Updates notifications ──
+   A red count on the Farmer Updates button shows posts made since you last
+   opened it, and a short pop-up says who just posted. "Last opened" is
+   kept on this device. First visit counts the last 24 hours. */
+var FEED_SEEN_KEY = 'ss_feed_seen';
+var FEED_PREV_SEEN = null;   // when the panel was opened, the previous "seen" time (for "New" tags)
+var FEED_UNREAD = 0;
+var FEED_LAST_NOTIFIED_ID = null;
+var FEED_CHECKED_ONCE = false;
+function feedSeenAt() {
+  var v = null;
+  try { v = localStorage.getItem(FEED_SEEN_KEY); } catch (e) {}
+  if (!v || isNaN(new Date(v).getTime())) {
+    v = new Date(Date.now() - 24 * 3600 * 1000).toISOString();
+    try { localStorage.setItem(FEED_SEEN_KEY, v); } catch (e) {}
+  }
+  return v;
+}
+// Called when the Farmer Updates panel opens: everything is now read.
+function markFeedSeen() {
+  var pop = document.getElementById('feedPopup');
+  if (pop) pop.classList.remove('show');
+  FEED_PREV_SEEN = feedSeenAt();
+  try { localStorage.setItem(FEED_SEEN_KEY, new Date().toISOString()); } catch (e) {}
+  setFeedBadge(0);
+}
+function setFeedBadge(n) {
+  FEED_UNREAD = n;
+  var fab = document.getElementById('farmerFeedFab');
+  if (!fab) return;
+  var b = fab.querySelector('.fab-badge');
+  if (!n) { if (b) b.remove(); fab.setAttribute('aria-label', 'Farmer Updates'); return; }
+  if (!b) { b = document.createElement('span'); b.className = 'fab-badge'; fab.appendChild(b); }
+  b.textContent = n > 9 ? '9+' : String(n);
+  fab.setAttribute('aria-label', 'Farmer Updates, ' + n + ' new');
+}
+function feedPanelOpen() {
+  var panel = document.getElementById('farmerFeedPanel');
+  return !!(panel && panel.classList.contains('open'));
+}
+function checkFeedUnread() {
+  // Reading the panel right now: keep "seen" current, but leave this visit's "New" tags in place.
+  if (feedPanelOpen()) { try { localStorage.setItem(FEED_SEEN_KEY, new Date().toISOString()); } catch (e) {} setFeedBadge(0); return; }
+  var input = encodeURIComponent(JSON.stringify({ json: { after: feedSeenAt() } }));
+  fetch('/api/trpc/farmerPosts.newSince?input=' + input)
+    .then(function(r) { return r.json(); })
+    .then(function(d) {
+      var res = d && d.result && d.result.data && d.result.data.json;
+      if (!res) return;
+      var grew = res.count > FEED_UNREAD;
+      setFeedBadge(res.count);
+      // Pop-up for posts that arrive while the page is open (not for the
+      // backlog found when the page first loads).
+      if (FEED_CHECKED_ONCE && grew && res.latest && res.latest.id !== FEED_LAST_NOTIFIED_ID) {
+        showFeedPopup(res.latest);
+      }
+      if (res.latest) FEED_LAST_NOTIFIED_ID = res.latest.id;
+      FEED_CHECKED_ONCE = true;
+    })
+    .catch(function() {});
+}
+function showFeedPopup(latest) {
+  var el = document.getElementById('feedPopup');
+  if (!el) {
+    el = document.createElement('button');
+    el.id = 'feedPopup';
+    el.type = 'button';
+    el.onclick = function() { el.classList.remove('show'); openFarmerFeedFab(); };
+    document.body.appendChild(el);
+  }
+  el.innerHTML = '<svg class=ic aria-hidden=true><use href=#i-bell></use></svg><span><b>' + escChat(latest.farmerName) + '</b> posted an update' +
+    (latest.snippet ? ': ' + escChat(latest.snippet) : '') + '</span>';
+  el.classList.add('show');
+  clearTimeout(el._t);
+  el._t = setTimeout(function() { el.classList.remove('show'); }, 7000);
+}
+(function startFeedNotifications() {
+  setTimeout(checkFeedUnread, 2500);
+  setInterval(function() { if (document.visibilityState === 'visible') checkFeedUnread(); }, 60000);
+  document.addEventListener('visibilitychange', function() { if (document.visibilityState === 'visible') checkFeedUnread(); });
+})();

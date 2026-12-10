@@ -10,9 +10,19 @@ import { initialListingStatus } from "./lib/listing-review";
 import { requireSellerTerms } from "./lib/seller-terms";
 import { payoutState, openDisputeOrderIds, maybeAutoVerifyFarmer } from "./lib/payouts";
 import { checkRateLimit } from "./lib/rate-limit";
+import { isSafeImageDataUrl } from "./lib/avatar";
 import { findRecentDuplicate, sellerSetStatus, sellerRemoveListing } from "./lib/my-listings";
 
 // Per-user limits so one account can't flood the marketplace.
+// Every listing needs one real photo of the produce (a small JPEG/PNG/WebP
+// the browser has already shrunk). Buyers don't trust listings without one.
+const listingPhotos = z
+  .array(
+    z.string().refine((s) => isSafeImageDataUrl(s), { message: "Photo must be a JPG, PNG or WebP under ~300 KB" }),
+  )
+  .min(1, { message: "Please add a photo of your produce" })
+  .max(1);
+
 function limit(key: string, max: number, windowMs: number, what: string) {
   if (!checkRateLimit(key, max, windowMs)) {
     throw new TRPCError({ code: "TOO_MANY_REQUESTS", message: `Too many ${what} in a short time. Please wait a while and try again.` });
@@ -201,7 +211,7 @@ export const marketRouter = createRouter({
         expectedPrice: z.number().positive(),
         currency: z.string().default(CURRENCY),
         description: z.string().optional(),
-        images: z.array(z.string()).optional(),
+        images: listingPhotos,
         acceptSellerTerms: z.boolean().optional(),
       }),
     )
@@ -298,14 +308,7 @@ export const marketRouter = createRouter({
         description: z.string().optional(),
         farmerName: z.string().min(1),
         farmerPhone: z.string().min(9),
-        images: z
-          .array(
-            z.string().refine((s) => s.startsWith("data:image/") && s.length <= 400_000, {
-              message: "Photo must be a valid image under ~300KB",
-            }),
-          )
-          .max(1)
-          .optional(),
+        images: listingPhotos,
         acceptSellerTerms: z.boolean().optional(),
       }),
     )
@@ -413,6 +416,7 @@ export const marketRouter = createRouter({
         expectedPrice: z.number().positive().optional(),
         location: z.string().trim().min(1).max(80).optional(),
         description: z.string().max(1000).nullable().optional(),
+        images: listingPhotos.optional(),
       }),
     )
     .mutation(async ({ ctx, input }) => {

@@ -55,6 +55,28 @@ export const farmerPostsRouter = createRouter({
     });
   }),
 
+  // "Anything new?" — for the unread count on the Farmer Updates button.
+  // Cheap on purpose (no photos, no joins but one name) because every open
+  // page asks about once a minute. Your own posts don't count as new.
+  newSince: publicQuery
+    .input(z.object({ after: z.string().datetime() }))
+    .query(async ({ ctx, input }) => {
+      const filter: any = { createdAt: { $gt: new Date(input.after) } };
+      if (ctx.user) filter.farmerId = { $ne: ctx.user.id };
+      const rows: any[] = await farmerPosts
+        .find(filter, { id: 1, farmerId: 1, content: 1, createdAt: 1 })
+        .sort({ createdAt: -1 })
+        .limit(FEED_LIMIT)
+        .lean();
+      if (!rows.length) return { count: 0, newestAt: null, latest: null };
+      const f: any = await users.findOne({ id: rows[0].farmerId }, { name: 1 }).lean();
+      return {
+        count: rows.length,
+        newestAt: rows[0].createdAt,
+        latest: { id: rows[0].id, farmerName: f?.name ?? "A farmer", snippet: String(rows[0].content || "").slice(0, 80) },
+      };
+    }),
+
   create: authedQuery
     .input(
       z.object({
