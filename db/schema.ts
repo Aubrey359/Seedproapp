@@ -421,10 +421,25 @@ const farmerPostSchema = new Schema(
     listingId: Number,
     cropName: String,
     updateType: { type: String, enum: ["note", "restocked", "sold_out"], default: "note" },
+    // How many different people have seen it in the feed (see postViews).
+    viewCount: { type: Number, default: 0 },
   },
   { timestamps: true, toJSON },
 );
 export const farmerPosts = model("FarmerPost", farmerPostSchema);
+
+// One row per (post, viewer), so each person counts once. viewerKey is
+// "u:<userId>" when signed in, else "d:<random id kept on their device>"
+// (not linked to who they are).
+const postViewSchema = new Schema(
+  {
+    postId: { type: Number, required: true },
+    viewerKey: { type: String, required: true },
+  },
+  { timestamps: true },
+);
+postViewSchema.index({ postId: 1, viewerKey: 1 }, { unique: true });
+export const postViews = model("PostView", postViewSchema);
 
 // ─── Price Alerts ───
 const priceAlertSchema = new Schema(

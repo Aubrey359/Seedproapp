@@ -1,7 +1,9 @@
 import { z } from "zod";
 import { TRPCError } from "@trpc/server";
 import { createRouter, publicQuery, authedQuery } from "./middleware";
-import { farmerPosts, listings, users, nextSeq } from "@db/schema";
+import { farmerPosts, listings, users, nextSeq, postViews } from "@db/schema";
+import { checkRateLimit } from "./lib/rate-limit";
+import { clientIp } from "./lib/payment-guard";
 
 // Same reasoning as the OTP resend cooldown elsewhere — not abuse-proofing
 // against a hostile actor, just stopping an accidental double-tap or a
@@ -33,6 +35,7 @@ export const farmerPostsRouter = createRouter({
         content: r.content,
         imageUrl: r.imageUrl ?? null,
         updateType: r.updateType,
+        viewCount: r.viewCount ?? 0,
         createdAt: r.createdAt,
         farmerId: r.farmerId,
         farmerName: farmer?.name ?? "Farmer",
@@ -54,6 +57,37 @@ export const farmerPostsRouter = createRouter({
       };
     });
   }),
+
+  // "Seen by N people": the feed reports which posts were on screen. Each
+  // viewer counts once per post, and authors don't count for their own.
+  markSeen: publicQuery
+    .input(
+      z.object({
+        ids: z.array(z.number().int().positive()).min(1).max(50),
+        deviceId: z.string().regex(/^[A-Za-z0-9-]{8,64}$/).optional(),
+      }),
+    )
+    .mutation(async ({ ctx, input }) => {
+      const viewerKey = ctx.user ? `u:${ctx.user.id}` : input.deviceId ? `d:${input.deviceId}` : null;
+      if (!viewerKey) return { counted: 0 };
+      // Generous for real reading, but stops a script inflating counts.
+      if (!checkRateLimit(`postseen:${clientIp(ctx.req)}`, 120, 60 * 60 * 1000)) return { counted: 0 };
+      const posts: any[] = await farmerPosts.find({ id: { $in: [...new Set(input.ids)] } }, { id: 1, farmerId: 1 }).lean();
+      let counted = 0;
+      for (const p of posts) {
+        if (ctx.user && p.farmerId === ctx.user.id) continue;
+        const r: any = await postViews.updateOne(
+          { postId: p.id, viewerKey },
+          { $setOnInsert: { postId: p.id, viewerKey } },
+          { upsert: true },
+        );
+        if (r.upsertedCount) {
+          await farmerPosts.updateOne({ id: p.id }, { $inc: { viewCount: 1 } });
+          counted++;
+        }
+      }
+      return { counted };
+    }),
 
   // "Anything new?" — for the unread count on the Farmer Updates button.
   // Cheap on purpose (no photos, no joins but one name) because every open

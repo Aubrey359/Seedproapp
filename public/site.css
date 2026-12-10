@@ -2183,3 +2183,5 @@ label.ml-btn { cursor:pointer; }
 .farmer-post-card.fp-new { background:#f2faf4; }
 .fp-new-tag { display:inline-block; font-size:10px; font-weight:900; color:#fff; background:#16A863; border-radius:100px; padding:1px 7px; margin-left:4px; vertical-align:1px; }
 #sellPhotoGroup .farm-field-hint a { color:var(--green); font-weight:700; }
+.fp-seen { display:flex; align-items:center; gap:5px; margin-top:7px; font-size:11.5px; color:var(--grey-text); font-weight:700; }
+.fp-seen .ic { width:14px; height:14px; }

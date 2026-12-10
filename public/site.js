@@ -389,8 +389,12 @@ function farmerPostCardHTML(p) {
       '<div class="fp-content">' + escChat(p.content) + '</div>' +
       imageHTML +
       tagHTML +
+      '<div class="fp-seen" title="People who have seen this post"><svg class=ic aria-hidden=true><use href=#i-eye></use></svg> ' + seenText(p.viewCount || 0) + '</div>' +
     '</div>' +
   '</div>';
+}
+function seenText(n) {
+  return n === 0 ? 'Not seen yet' : 'Seen by ' + n.toLocaleString() + (n === 1 ? ' person' : ' people');
 }
 
 function loadFarmerFeed() {
@@ -403,6 +407,7 @@ function loadFarmerFeed() {
       el.innerHTML = posts.length
         ? posts.map(farmerPostCardHTML).join('')
         : '<p class="fp-feed-empty">No updates yet — be the first to share what you have available.</p>';
+      reportPostsSeen(posts);
     })
     .catch(function() {
       var el = document.getElementById('farmerFeedList');
@@ -3674,3 +3679,32 @@ function showFeedPopup(latest) {
   setInterval(function() { if (document.visibilityState === 'visible') checkFeedUnread(); }, 60000);
   document.addEventListener('visibilitychange', function() { if (document.visibilityState === 'visible') checkFeedUnread(); });
 })();
+
+
+/* ── "Seen by N people" on Farmer Updates ──
+   When the feed is open, tell the server which posts were shown. Each
+   person counts once per post: by account when signed in, otherwise by a
+   random id kept on this device (not linked to who they are). */
+var POSTS_REPORTED_SEEN = {};
+function deviceViewerId() {
+  var k = 'ss_device_id', v = null;
+  try { v = localStorage.getItem(k); } catch (e) {}
+  if (!v) {
+    v = (window.crypto && crypto.randomUUID) ? crypto.randomUUID()
+      : 'd' + Date.now().toString(36) + Math.random().toString(36).slice(2, 12);
+    try { localStorage.setItem(k, v); } catch (e) {}
+  }
+  return v;
+}
+function reportPostsSeen(posts) {
+  if (!feedPanelOpen()) return;
+  var ids = posts.filter(function(p) {
+    return !POSTS_REPORTED_SEEN[p.id] && !(CURRENT_USER && p.farmerId === CURRENT_USER.id);
+  }).map(function(p) { return p.id; }).slice(0, 50);
+  if (!ids.length) return;
+  ids.forEach(function(id) { POSTS_REPORTED_SEEN[id] = true; });
+  fetch('/api/trpc/farmerPosts.markSeen', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ json: { ids: ids, deviceId: deviceViewerId() } })
+  }).catch(function() { ids.forEach(function(id) { delete POSTS_REPORTED_SEEN[id]; }); });
+}
