@@ -17,6 +17,7 @@ import { alertBuyersOfListing } from "./notify";
 import { initialListingStatus } from "../lib/listing-review";
 import { hasAcceptedSellerTerms, recordSellerTermsAcceptance } from "../lib/seller-terms";
 import { generateAdvisoryResponse } from "../advisory-router";
+import { sellerRemoveListing, sellerSetStatus } from "../lib/my-listings";
 import { displayName, parsePrice, priceForText, qtyText, unitIn, unitName, varietiesFor } from "../lib/selling-units";
 
 function titleCase(s: string): string {
@@ -63,7 +64,8 @@ function menu(user: any): string {
     `👋 Welcome to Shamba Sokoni${hi}!\n\nReply with:\n` +
     `• *SELL* — list produce for sale\n` +
     `• *PRICES* — today's market prices\n` +
-    `• *MY LISTINGS* — your active listings\n` +
+    `• *MY LISTINGS* — your listings\n` +
+    `• *SOLD 12* / *DELETE 12* — mark listing #12 sold, or remove it\n` +
     `• *MY SALES* — your sales summary\n` +
     `• *LOCATION <town>* — set your area, e.g. LOCATION Nakuru\n` +
     `• *HELP* — show this menu`
@@ -109,13 +111,15 @@ async function pricesReply(msg: string, user: any): Promise<string> {
 }
 
 async function myListingsReply(user: any): Promise<string> {
-  const rows = await listings.find({ farmerId: user.id }).sort({ createdAt: -1 }).limit(10).lean();
+  const rows = await listings.find({ farmerId: user.id, status: { $ne: "removed" } }).sort({ createdAt: -1 }).limit(10).lean();
   if (!rows.length) return "You have no listings yet. Reply *SELL* to create one.";
   return (
     "🌾 Your listings:\n" +
     rows
       .map((l: any) => `• #${l.id} ${displayName(l.cropName, l.variety)} — ${plural(l.quantity, l.quantityUnit || "kg")}, ${priceText(l.expectedPrice, l.quantityUnit || "kg", l.packSize || 1)} (${l.status})`)
-      .join("\n")
+      .join("\n") +
+    `\n\nPosted one by mistake? Reply *DELETE* and its number, e.g. *DELETE ${(rows[0] as any).id}*. ` +
+    `Sold out? Reply *SOLD ${(rows[0] as any).id}*. To change price or amount, use My Account on shambasokoni.com.`
   );
 }
 
@@ -264,6 +268,24 @@ async function route(user: any, session: any, msg: string): Promise<string> {
   }
   if (lower.startsWith("price")) return pricesReply(msg, user);
   if (lower.includes("my listing") || lower === "listings") return myListingsReply(user);
+  {
+    // "DELETE 12", "remove #12", "futa 12" / "SOLD 12", "imeuzwa 12"
+    const m = lower.match(/^(delete|remove|futa|ondoa|sold|imeuzwa|available|unsold)\s*#?\s*(\d+)$/);
+    if (m) {
+      const id = parseInt(m[2], 10);
+      if (["delete", "remove", "futa", "ondoa"].includes(m[1])) {
+        const err = await sellerRemoveListing(user.id, id);
+        return err ? `${err}` : `🗑️ Listing #${id} removed. Buyers can no longer see it.\n\nReply *MY LISTINGS* to see the rest.`;
+      }
+      const to = m[1] === "available" || m[1] === "unsold" ? "active" : "sold";
+      const err = await sellerSetStatus(user.id, id, to);
+      return err
+        ? `${err}`
+        : to === "sold"
+          ? `✅ Listing #${id} marked as sold. Reply *AVAILABLE ${id}* if you have more again.`
+          : `✅ Listing #${id} is back on sale.`;
+    }
+  }
   if (lower.includes("my sales") || lower === "sales" || lower === "analytics") return mySalesReply(user);
   if (lower.startsWith("location")) {
     const town = titleCase(msg.replace(/^location/i, "").trim());

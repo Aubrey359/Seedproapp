@@ -190,8 +190,10 @@ const listingSchema = new Schema(
     currency: { type: String, default: "KES" },
     description: String,
     images: { type: [String], default: [] },
-    // "pending" = waiting for admin review (seller not verified yet); "rejected" = turned down.
-    status: { type: String, enum: ["active", "pending", "rejected", "sold", "reserved", "expired"], default: "active" },
+    // "pending" = waiting for admin review (seller not verified yet); "rejected" = turned down;
+    // "removed" = the seller deleted it (kept so past orders still show what was bought).
+    status: { type: String, enum: ["active", "pending", "rejected", "sold", "reserved", "expired", "removed"], default: "active" },
+    removedAt: Date,
   },
   { timestamps: true, toJSON },
 );

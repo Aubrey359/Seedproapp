@@ -2052,6 +2052,7 @@ function renderAccountPage() {
   var waEl = document.getElementById('acctWhatsapp');
   if (waEl && document.activeElement !== waEl) waEl.value = CURRENT_USER.phone || '';
   if (locEl) locEl.textContent = CURRENT_USER.location ? CURRENT_USER.location + (CURRENT_USER.ward ? ', ' + CURRENT_USER.ward : '') : '—';
+  loadMyListingsCard();
   renderVerificationCard();
   var adminLink = document.getElementById('acctAdminLink');
   if (adminLink) adminLink.style.display = CURRENT_USER.isAdmin ? '' : 'none';
@@ -3334,4 +3335,170 @@ function useMyLocation() {
       ? 'Location permission was turned off. You can choose your county instead.'
       : 'Couldn\'t get your location. Please choose your county.', 'warn');
   }, { enableHighAccuracy: false, timeout: 15000, maximumAge: 10 * 60 * 1000 });
+}
+
+
+/* ── My Listings (My Account) ──
+   A seller can fix a mistake (edit amount, price, type...), mark produce
+   sold or back on sale, or delete a listing posted by mistake. Delete
+   hides it everywhere; the server keeps the record so past orders still
+   show what was bought. */
+var MY_LISTINGS = [];
+var EDIT_LISTING_ID = null;
+var LISTING_STATUS_LABELS = {
+  active: ['Live', 'ml-live'], pending: ['Waiting for review', 'ml-wait'], rejected: ['Turned down', 'ml-off'],
+  sold: ['Sold', 'ml-sold'], reserved: ['Reserved', 'ml-wait'], expired: ['Expired', 'ml-off']
+};
+function trpcMutation(path, input) {
+  return fetch('/api/trpc/' + path, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ json: input })
+  }).then(function(r){ return r.json(); }).then(function(d){
+    if (d.error) throw new Error(trpcErrorMessage(d.error) || 'Something went wrong');
+    return d.result && d.result.data && d.result.data.json;
+  });
+}
+function openMyListings() {
+  showPage('account');
+  setTimeout(function(){
+    var card = document.getElementById('acctListingsCard');
+    if (card) card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, 250);
+}
+function loadMyListingsCard() {
+  var body = document.getElementById('acctListingsBody');
+  if (!body) return;
+  fetch('/api/trpc/market.myListings')
+    .then(function(r){ return r.json(); })
+    .then(function(d){
+      MY_LISTINGS = (d && d.result && d.result.data && d.result.data.json) || [];
+      renderMyListingsCard();
+    })
+    .catch(function(){ body.innerHTML = '<p class="acct-wa-hint">Couldn\'t load your listings. Pull to refresh and try again.</p>'; });
+}
+function renderMyListingsCard() {
+  var body = document.getElementById('acctListingsBody');
+  if (!body) return;
+  if (!MY_LISTINGS.length) {
+    body.innerHTML = '<p class="acct-wa-hint">You haven\'t listed any produce yet.</p>' +
+      '<button class="btn-outline-green" style="width:100%;height:42px;justify-content:center;margin-top:8px" onclick="showPage(\'sell\')"><svg class=ic aria-hidden=true><use href=#i-plus></use></svg> Sell produce</button>';
+    return;
+  }
+  body.innerHTML = '<p class="acct-wa-hint" style="margin-bottom:10px">Posted something by mistake or twice? Edit it or delete it here.</p>' +
+    MY_LISTINGS.map(function(l){
+      var st = LISTING_STATUS_LABELS[l.status] || [l.status, 'ml-off'];
+      var unit = l.quantityUnit || 'kg', pack = l.packSize || 1;
+      var img = (l.images && l.images[0])
+        ? '<img class="ml-img" src="' + escChat(l.images[0]) + '" alt="">'
+        : '<div class="ml-img ml-noimg"><svg class=ic aria-hidden=true><use href=#i-wheat></use></svg></div>';
+      var acts = [];
+      if (l.status !== 'rejected') acts.push('<button class="ml-btn" onclick="openEditListing(' + l.id + ')"><svg class=ic aria-hidden=true><use href=#i-pencil></use></svg> Edit</button>');
+      if (l.status === 'active' || l.status === 'reserved') acts.push('<button class="ml-btn" onclick="setMyListingStatus(' + l.id + ',\'sold\')"><svg class=ic aria-hidden=true><use href=#i-circle-check></use></svg> Mark sold</button>');
+      if (l.status === 'sold' || l.status === 'expired') acts.push('<button class="ml-btn" onclick="setMyListingStatus(' + l.id + ',\'active\')"><svg class=ic aria-hidden=true><use href=#i-refresh-cw></use></svg> Back on sale</button>');
+      acts.push('<button class="ml-btn ml-del" onclick="deleteMyListing(' + l.id + ')"><svg class=ic aria-hidden=true><use href=#i-trash-2></use></svg> Delete</button>');
+      return '<div class="ml-row">' + img +
+        '<div class="ml-info">' +
+          '<div class="ml-name">' + escChat(listingDisplayName(l.cropName, l.variety)) + ' <span class="ml-status ' + st[1] + '">' + escChat(st[0]) + '</span></div>' +
+          '<div class="ml-meta">' + Number(l.quantity).toLocaleString() + ' ' + escChat(unitName(unit, l.quantity)) +
+            ' · KSh ' + Number(l.expectedPrice).toLocaleString() + (pack > 1 ? ' for ' : '/') + escChat(priceUnitLabel(unit, pack)) +
+            ' · ' + escChat(l.location || '') + '</div>' +
+          '<div class="ml-meta">#' + l.id + (l.createdAt ? ' · posted ' + new Date(l.createdAt).toLocaleDateString('en-GB', { day:'numeric', month:'short' }) : '') + '</div>' +
+          '<div class="ml-actions">' + acts.join('') + '</div>' +
+        '</div></div>';
+    }).join('');
+}
+function afterListingChange(msg) {
+  showToast(msg, 'success');
+  loadMyListingsCard();
+  if (typeof loadProducts === 'function') loadProducts(); // keep Shop/Home in step
+}
+function setMyListingStatus(id, status) {
+  trpcMutation('market.setMyListingStatus', { id: id, status: status })
+    .then(function(){ afterListingChange(status === 'sold' ? 'Marked as sold — buyers can no longer order it' : 'Back on sale'); })
+    .catch(function(e){ showToast(e.message, 'error'); });
+}
+function deleteMyListing(id) {
+  var l = MY_LISTINGS.find(function(x){ return x.id === id; });
+  var name = l ? listingDisplayName(l.cropName, l.variety) : 'this listing';
+  if (!confirm('Delete ' + name + ' (#' + id + ')? Buyers will no longer see it. This can\'t be undone.')) return;
+  trpcMutation('market.deleteMyListing', { id: id })
+    .then(function(){ afterListingChange('Listing deleted'); })
+    .catch(function(e){ showToast(e.message, 'error'); });
+}
+function openEditListing(id) {
+  var l = MY_LISTINGS.find(function(x){ return x.id === id; });
+  if (!l) return;
+  EDIT_LISTING_ID = id;
+  var m = document.getElementById('editListingModal');
+  if (!m) {
+    var unitOpts = ['kg','piece','cob','bunch','head','crate','90 kg bag','50 kg bag','debe','tray','dozen']
+      .map(function(u){ return '<option value="' + u + '">' + u + '</option>'; }).join('');
+    m = document.createElement('div');
+    m.id = 'editListingModal';
+    m.innerHTML =
+      '<div class="auth-overlay" onclick="closeEditListing()"></div>' +
+      '<div class="auth-sheet">' +
+        '<button class="auth-close" onclick="closeEditListing()" aria-label="Close">✕</button>' +
+        '<h2 class="auth-title">Edit listing</h2>' +
+        '<p class="auth-sub" id="elName"></p>' +
+        '<div class="auth-field"><label>Type / specification <span style="font-weight:400">(optional)</span></label><input id="elVariety" maxlength="40" list="elVarietyList" placeholder="e.g. Green maize"><datalist id="elVarietyList"></datalist></div>' +
+        '<div class="el-row">' +
+          '<div class="auth-field"><label>Quantity</label><input id="elQty" type="number" min="1" inputmode="decimal"></div>' +
+          '<div class="auth-field"><label>Sold by</label><select id="elUnit" onchange="updateEditUnitLabel()">' + unitOpts + '</select></div>' +
+        '</div>' +
+        '<div class="auth-field"><label>Price</label><div class="el-price">KSh <input id="elPrice" type="number" min="1" inputmode="numeric"> for <input id="elPack" type="number" min="1" max="1000" inputmode="numeric" oninput="updateEditUnitLabel()"> <span id="elPackUnit">kg</span></div></div>' +
+        '<div class="auth-field"><label>Location</label><input id="elLoc" maxlength="80"></div>' +
+        '<div class="auth-field"><label>Description <span style="font-weight:400">(optional)</span></label><textarea id="elDesc" rows="2" maxlength="1000"></textarea></div>' +
+        '<button class="auth-submit" id="elSaveBtn" onclick="saveEditListing()">Save changes</button>' +
+      '</div>';
+    document.body.appendChild(m);
+  }
+  document.getElementById('elName').textContent = l.cropName + ' · #' + l.id;
+  document.getElementById('elVariety').value = l.variety || '';
+  document.getElementById('elVarietyList').innerHTML = (VARIETY_SUGGESTIONS[l.cropName] || []).map(function(v){ return '<option value="' + escChat(v) + '">'; }).join('');
+  document.getElementById('elQty').value = l.quantity;
+  var unitSel = document.getElementById('elUnit');
+  var unit = l.quantityUnit || 'kg';
+  if (![].some.call(unitSel.options, function(o){ return o.value === unit; })) unitSel.insertAdjacentHTML('beforeend', '<option value="' + escChat(unit) + '">' + escChat(unit) + '</option>');
+  unitSel.value = unit;
+  document.getElementById('elPrice').value = l.expectedPrice;
+  document.getElementById('elPack').value = l.packSize || 1;
+  document.getElementById('elLoc').value = l.location || '';
+  document.getElementById('elDesc').value = l.description || '';
+  updateEditUnitLabel();
+  requestAnimationFrame(function(){ m.classList.add('open'); });
+}
+function updateEditUnitLabel() {
+  var unit = document.getElementById('elUnit').value;
+  var pack = Math.max(1, Math.round(Number(document.getElementById('elPack').value) || 1));
+  document.getElementById('elPackUnit').textContent = unitName(unit, pack);
+}
+function closeEditListing() {
+  var m = document.getElementById('editListingModal');
+  if (m) m.classList.remove('open');
+}
+function saveEditListing() {
+  var qty = Number(document.getElementById('elQty').value);
+  var price = Number(document.getElementById('elPrice').value);
+  var pack = Math.round(Number(document.getElementById('elPack').value) || 1);
+  var loc = document.getElementById('elLoc').value.trim();
+  if (!(qty > 0)) { showToast('Enter the quantity', 'warn'); return; }
+  if (!(price > 0)) { showToast('Enter the price', 'warn'); return; }
+  if (pack < 1 || pack > 1000) { showToast('The "for" number must be between 1 and 1000', 'warn'); return; }
+  if (!loc) { showToast('Enter the location', 'warn'); return; }
+  var btn = document.getElementById('elSaveBtn');
+  btn.disabled = true; btn.textContent = 'Saving…';
+  trpcMutation('market.updateMyListing', {
+    id: EDIT_LISTING_ID,
+    quantity: qty,
+    quantityUnit: document.getElementById('elUnit').value,
+    packSize: pack,
+    variety: document.getElementById('elVariety').value.trim() || null,
+    expectedPrice: price,
+    location: loc,
+    description: document.getElementById('elDesc').value.trim() || null
+  })
+  .then(function(){ closeEditListing(); afterListingChange('Listing updated'); })
+  .catch(function(e){ showToast(e.message, 'error'); })
+  .then(function(){ btn.disabled = false; btn.textContent = 'Save changes'; });
 }

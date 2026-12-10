@@ -10,6 +10,7 @@ import { initialListingStatus } from "./lib/listing-review";
 import { requireSellerTerms } from "./lib/seller-terms";
 import { payoutState, openDisputeOrderIds, maybeAutoVerifyFarmer } from "./lib/payouts";
 import { checkRateLimit } from "./lib/rate-limit";
+import { findRecentDuplicate, sellerSetStatus, sellerRemoveListing } from "./lib/my-listings";
 
 // Per-user limits so one account can't flood the marketplace.
 function limit(key: string, max: number, windowMs: number, what: string) {
@@ -96,7 +97,8 @@ export const marketRouter = createRouter({
     .query(async ({ ctx, input }) => {
       const r: any = await listings.findOne({ id: input.id }).lean();
       if (!r) return null;
-      // Listings waiting for review (or rejected) are only visible to their seller.
+      // Listings waiting for review (or rejected) are only visible to their seller; removed ones to nobody.
+      if (r.status === "removed") return null;
       if ((r.status === "pending" || r.status === "rejected") && ctx.user?.id !== r.farmerId) return null;
       const f: any = await users.findOne({ id: r.farmerId }).lean();
       return withFarmer(r, f, "detail");
@@ -206,6 +208,8 @@ export const marketRouter = createRouter({
     .mutation(async ({ ctx, input }) => {
       limit(`listing:${ctx.user.id}`, 10, 60 * 60 * 1000, "listings");
       await requireSellerTerms(ctx.user, input.acceptSellerTerms);
+      const dup = await findRecentDuplicate(ctx.user.id, input);
+      if (dup) return { id: dup.id, status: dup.status, duplicate: true };
       const crop: any = await crops.findOne({ name: input.cropName }).lean();
       const cropId = crop?.id ?? 1;
       const id = await nextSeq("listings");
@@ -322,6 +326,9 @@ export const marketRouter = createRouter({
       if (!farmer.name && input.farmerName.trim()) updates.name = input.farmerName.trim();
       if (farmer.userType !== "farmer") updates.userType = "farmer";
       if (Object.keys(updates).length) await users.updateOne({ id: farmer.id }, { $set: updates });
+      // Same listing sent twice (double tap, form resubmitted)? Don't post it again.
+      const dup = await findRecentDuplicate(farmer.id, input);
+      if (dup) return { id: dup.id, status: dup.status, duplicate: true };
       const crop: any = await crops.findOne({ name: input.cropName }).lean();
       const id = await nextSeq("listings");
 
@@ -389,8 +396,54 @@ export const marketRouter = createRouter({
     }),
 
   myListings: authedQuery.query(async ({ ctx }) => {
-    return omitMongo(await listings.find({ farmerId: ctx.user.id }).sort({ createdAt: -1 }).lean());
+    return omitMongo(
+      await listings.find({ farmerId: ctx.user.id, status: { $ne: "removed" } }).sort({ createdAt: -1 }).lean(),
+    );
   }),
+
+  // ─── A seller fixing their own listings ───
+  updateMyListing: authedQuery
+    .input(
+      z.object({
+        id: z.number(),
+        quantity: z.number().positive().optional(),
+        quantityUnit: z.string().trim().min(1).max(20).optional(),
+        packSize: z.number().int().min(1).max(1000).optional(),
+        variety: z.string().trim().max(40).nullable().optional(),
+        expectedPrice: z.number().positive().optional(),
+        location: z.string().trim().min(1).max(80).optional(),
+        description: z.string().max(1000).nullable().optional(),
+      }),
+    )
+    .mutation(async ({ ctx, input }) => {
+      limit(`listing-edit:${ctx.user.id}`, 60, 60 * 60 * 1000, "edits");
+      const l: any = await listings.findOne({ id: input.id, farmerId: ctx.user.id }).lean();
+      if (!l || l.status === "removed") throw new TRPCError({ code: "NOT_FOUND", message: "Listing not found" });
+      if (l.status === "rejected") {
+        throw new TRPCError({ code: "BAD_REQUEST", message: "This listing was turned down by our team, so it can't be edited. Post a new one instead." });
+      }
+      const { id, ...fields } = input;
+      const set: Record<string, unknown> = {};
+      for (const [k, v] of Object.entries(fields)) if (v !== undefined) set[k] = v === "" ? null : v;
+      if (Object.keys(set).length) await listings.updateOne({ id, farmerId: ctx.user.id }, { $set: set });
+      return { ok: true };
+    }),
+
+  setMyListingStatus: authedQuery
+    .input(z.object({ id: z.number(), status: z.enum(["sold", "active"]) }))
+    .mutation(async ({ ctx, input }) => {
+      const err = await sellerSetStatus(ctx.user.id, input.id, input.status);
+      if (err) throw new TRPCError({ code: "BAD_REQUEST", message: err });
+      return { ok: true, status: input.status };
+    }),
+
+  deleteMyListing: authedQuery
+    .input(z.object({ id: z.number() }))
+    .mutation(async ({ ctx, input }) => {
+      const err = await sellerRemoveListing(ctx.user.id, input.id);
+      if (err) throw new TRPCError({ code: "BAD_REQUEST", message: err });
+      return { ok: true };
+    }),
 
   // ─── Orders ───
   createOrder: authedQuery
@@ -567,7 +620,7 @@ export const marketRouter = createRouter({
 
     const farmerId = ctx.user.id;
     const [allListings, farmerOrders] = await Promise.all([
-      listings.find({ farmerId }).lean(),
+      listings.find({ farmerId, status: { $ne: "removed" } }).lean(),
       orders.find({ farmerId }).lean(),
     ]);
 

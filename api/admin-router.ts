@@ -246,7 +246,7 @@ admin.post(
   "/listings/status",
   guard(async (c) => {
     const { id, status } = await c.req.json();
-    if (!["active", "pending", "rejected", "sold", "reserved", "expired"].includes(status)) {
+    if (!["active", "pending", "rejected", "sold", "reserved", "expired", "removed"].includes(status)) {
       return c.json({ error: "Unknown status" }, 400);
     }
     const before: any = await listings.findOneAndUpdate({ id: Number(id) }, { $set: { status } }).lean();

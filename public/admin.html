@@ -374,7 +374,7 @@
         var rows = others.map(function(l){
           return '<tr><td>#'+l.id+'</td><td><b>'+esc(l.cropName)+'</b>'+(l.variety?'<br><span class="muted" style="font-size:11px">'+esc(l.variety)+'</span>':'')+'</td><td>'+esc(l.farmerName||('farmer #'+l.farmerId))+(l.farmerVerified?' <span class="tag t-green">verified</span>':'')+'</td><td>'+l.quantity+' '+esc(l.quantityUnit||'kg')+'</td><td>'+ksh(l.expectedPrice)+((l.packSize||1)>1?' / '+l.packSize+' '+esc(l.quantityUnit):'')+'</td><td>'+esc(l.location)+'</td><td>'+
             '<select onchange="setListingStatus('+l.id+',this.value)">'+
-              ['active','pending','rejected','reserved','sold','expired'].map(function(s){return '<option'+(s===l.status?' selected':'')+'>'+s+'</option>';}).join('')+
+              ['active','pending','rejected','reserved','sold','expired','removed'].map(function(s){return '<option'+(s===l.status?' selected':'')+'>'+s+'</option>';}).join('')+
             '</select></td></tr>';
         }).join('');
         setView(queue + panel('All listings ('+others.length+')',
