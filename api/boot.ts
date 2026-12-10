@@ -13,6 +13,7 @@ import { decodeImageDataUrl } from "./lib/avatar";
 import adminRouter from "./admin-router";
 import whatsappRouter from "./whatsapp-router";
 import { sendWhatsApp } from "./whatsapp/send";
+import { notifyFarmersOfPaidOrders } from "./lib/order-alerts";
 import { captureOrder } from "./lib/paypal";
 import { getTransactionStatus } from "./lib/pesapal";
 
@@ -88,6 +89,7 @@ app.post("/api/mpesa/callback", async (c) => {
       // Mark associated orders as confirmed
       if (payment?.orderIds?.length) {
         await orders.updateMany({ id: { $in: payment.orderIds } }, { $set: { status: "confirmed", paidAt: new Date() } });
+        notifyFarmersOfPaidOrders(payment.orderIds).catch((e) => console.error("order alert error:", e));
       }
 
       // Activate Premium — 30 days from now, regardless of any time left on
@@ -172,6 +174,7 @@ app.get("/api/paypal/return", async (c) => {
         { id: { $in: payment.orderIds } },
         { $set: completed ? { status: "confirmed", paidAt: new Date() } : { status: "cancelled" } },
       );
+      if (completed) notifyFarmersOfPaidOrders(payment.orderIds).catch((e) => console.error("order alert error:", e));
     }
     return c.redirect(`/?pay=${completed ? "success" : "failed"}&provider=paypal`, 302);
   } catch (err) {
@@ -226,6 +229,7 @@ app.get("/api/pesapal/return", async (c) => {
         { id: { $in: payment.orderIds } },
         { $set: completed ? { status: "confirmed", paidAt: new Date() } : { status: "cancelled" } },
       );
+      if (completed) notifyFarmersOfPaidOrders(payment.orderIds).catch((e) => console.error("order alert error:", e));
     }
     return c.redirect(`/?pay=${completed ? "success" : failed ? "failed" : "pending"}&provider=pesapal`, 302);
   } catch (err) {
@@ -261,6 +265,7 @@ app.get("/api/pesapal/ipn", async (c) => {
         { id: { $in: payment.orderIds } },
         { $set: completed ? { status: "confirmed", paidAt: new Date() } : { status: "cancelled" } },
       );
+      if (completed) notifyFarmersOfPaidOrders(payment.orderIds).catch((e) => console.error("order alert error:", e));
     }
     return c.json({ ok: true });
   } catch (err) {

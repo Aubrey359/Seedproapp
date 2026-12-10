@@ -73,6 +73,7 @@ These two are already generated in your local `.env`; copy the same values into 
 | `WHATSAPP_NUMBER` | Sender number | — |
 | `WHATSAPP_VERIFY_TOKEN` | Meta webhook verify token | `shamba-verify` — **change it** |
 | `WHATSAPP_OTP_TEMPLATE`, `WHATSAPP_OTP_TEMPLATE_LANG` | Name and language of a Meta-approved *Authentication* template for login codes | empty — WhatsApp codes then only reach people who messaged the bot in the last 24h; language defaults to `en` |
+| `WHATSAPP_ORDER_TEMPLATE`, `WHATSAPP_ORDER_TEMPLATE_LANG` | Name and language of a Meta-approved *Utility* template for new-order alerts to farmers, with body variables {{1}} items ordered, {{2}} amount paid, {{3}} buyer name | empty — order alerts then go as plain text, which only reaches farmers who messaged the bot in the last 24h |
 | `GOOGLE_CLIENT_ID` | OAuth 2.0 *Web application* client ID for "Sign in with Google". Authorized JavaScript origins: `https://shambasokoni.com`, `https://www.shambasokoni.com`, `https://mkulima-sokoni.onrender.com` (no redirect URI needed) | empty — Google button hidden |
 | `AT_USERNAME`, `AT_API_KEY`, `AT_SENDER_ID`, `AT_ENV` | SMS OTP + alerts via Africa's Talking | sandbox; OTP delivery fails until set |
 

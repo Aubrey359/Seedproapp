@@ -48,6 +48,11 @@ export const env = {
     // WhatsApp codes only reach people who've recently chatted with the bot.
     otpTemplate:     optional("WHATSAPP_OTP_TEMPLATE"),
     otpTemplateLang: optional("WHATSAPP_OTP_TEMPLATE_LANG") || "en",
+    // Approved "Utility" template for new-order alerts to farmers, with three
+    // body variables: {{1}} what was ordered, {{2}} amount paid, {{3}} buyer.
+    // Without one, order alerts only reach farmers who chatted in the last 24h.
+    orderTemplate:     optional("WHATSAPP_ORDER_TEMPLATE"),
+    orderTemplateLang: optional("WHATSAPP_ORDER_TEMPLATE_LANG") || "en",
   },
 
   // SMS fallback for OTP — for farmers on basic phones without WhatsApp.

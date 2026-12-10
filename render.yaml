@@ -121,6 +121,11 @@ services:
       # the last 24 hours. Add it in the Dashboard's Environment tab.
       - key: WHATSAPP_OTP_TEMPLATE
         sync: false
+      # Meta-approved "Utility" template for new-order alerts to farmers
+      # ({{1}} items, {{2}} amount, {{3}} buyer). Without it, alerts only reach
+      # farmers who messaged the bot in the last 24 hours.
+      - key: WHATSAPP_ORDER_TEMPLATE
+        sync: false
       # Generated here so the default "shamba-verify" is never used in
       # production. Copy the value from the dashboard into the Meta app's
       # webhook config — the two must match.

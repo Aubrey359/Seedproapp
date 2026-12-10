@@ -223,6 +223,7 @@ const orderSchema = new Schema(
     // delivered without a complaint); then the team pays the farmer and
     // records it here. An open dispute on the order pauses the payout.
     paidAt: Date,            // payment provider confirmed the buyer's payment
+    farmerAlertedAt: Date,   // farmer was sent the "new paid order" WhatsApp/push
     deliveredAt: Date,       // farmer marked it delivered
     buyerConfirmedAt: Date,  // buyer confirmed they received it
     payoutPaidAt: Date,      // team sent the money to the farmer

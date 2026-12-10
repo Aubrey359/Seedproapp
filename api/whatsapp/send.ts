@@ -87,6 +87,38 @@ export async function sendWhatsAppOtp(to: string, code: string, text: string): P
   }
 }
 
+// Sends an approved Meta template with plain text body variables. Returns
+// false when not on Meta (or on any error) so callers can fall back to text.
+export async function sendWhatsAppTemplate(to: string, name: string, lang: string, params: string[]): Promise<boolean> {
+  const wa = env.whatsapp;
+  if (wa.provider !== "meta" || !wa.token || !wa.phoneId || !name) return false;
+  try {
+    const res = await fetch(`https://graph.facebook.com/v21.0/${wa.phoneId}/messages`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${wa.token}`, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        messaging_product: "whatsapp",
+        to: to.replace(/^\+/, ""),
+        type: "template",
+        template: {
+          name,
+          language: { code: lang },
+          components: [{
+            type: "body",
+            // Template variables can't contain newlines/tabs or 4+ spaces in a row.
+            parameters: params.map((p) => ({ type: "text", text: String(p).replace(/\s+/g, " ").slice(0, 900) })),
+          }],
+        },
+      }),
+    });
+    if (!res.ok) console.error("[whatsapp template error]", res.status, await res.text().catch(() => ""));
+    return res.ok;
+  } catch (err) {
+    console.error("[whatsapp template error]", err);
+    return false;
+  }
+}
+
 // Plain SMS — for farmers on basic/feature phones who can't run WhatsApp.
 // Uses Africa's Talking, not Twilio: standard Twilio phone numbers cannot
 // send SMS to Kenya at all (long codes are unsupported there; the only
