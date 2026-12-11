@@ -248,6 +248,15 @@ export const authRouter = createRouter({
   // A farmer's general plot size, separate from planting.updateFarmSize
   // (which corrects the size on one specific planting). Set here once in
   // their account, then used to prefill new plantings.
+  // The language the site is shown in (English or Kiswahili), chosen at
+  // sign-in or on My Account, so it follows the user to every device.
+  setLanguage: authedQuery
+    .input(z.object({ lang: z.enum(["en", "sw"]) }))
+    .mutation(async ({ ctx, input }) => {
+      await users.updateOne({ id: ctx.user.id }, { $set: { preferredLang: input.lang } });
+      return { success: true };
+    }),
+
   updateFarmSize: authedQuery
     .input(z.object({ farmSizeAcres: z.number().positive().max(10_000) }))
     .mutation(async ({ ctx, input }) => {

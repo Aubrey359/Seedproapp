@@ -72,6 +72,8 @@ const userSchema = new Schema(
     // Facts Zao has learned across all of this user's conversations
     // (county, crops, livestock…), so a new chat starts already knowing them.
     zaoProfile: Schema.Types.Mixed,
+    // Language the site is shown in for this user (chosen at sign-in).
+    preferredLang: { type: String, enum: ["en", "sw"] },
     bio: String,
     verified: { type: Boolean, default: false },
     // When the seller agreed to the Seller Terms, and which version.
@@ -693,6 +695,7 @@ export interface User {
   favoriteListingIds?: number[];
   recentSearches?: string[];
   zaoProfile?: Record<string, unknown> | null;
+  preferredLang?: "en" | "sw" | null;
 }
 
 export interface InsertUser {

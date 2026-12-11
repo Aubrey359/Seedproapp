@@ -1,3 +1,10 @@
+// HTML-escape text before putting it into markup (used site-wide).
+function escChat(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g, function(c) {
+    return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+  });
+}
+
 /* ── SITE SETTINGS: admin-editable hero copy, social links, footer text ── */
 function applySiteSettings(s) {
   if (!s) return;
@@ -112,6 +119,90 @@ function mapListing(l) {
   };
 }
 
+/* ── HOME HERO SLIDESHOW: what people can get here, plus real listings ── */
+var HERO_SLIDES = [
+  { img: '/images/hero-farm-1.jpg', icon: 'wheat', text: 'Fresh produce straight from Kenyan farms', go: function() { shopCat('produce'); } },
+  { img: '/images/blog-fertilizer.jpg', icon: 'sprout', text: 'Get quality seedlings for your shamba', go: function() { shopCat('seedlings'); } },
+  { img: '/images/crop-tomato.jpg', icon: 'leafy-green', text: 'Vegetables harvested to order', go: function() { shopCat('produce'); } },
+  { img: '/images/blog-dairy.jpg', icon: 'milk', text: 'Milk, eggs and livestock from local farmers', go: function() { shopCat('livestock'); } },
+  { img: '/images/hero-farm-2.jpg', icon: 'shovel', text: 'Fertiliser, animal feeds and farm tools', go: function() { shopCat('fertilisers'); } },
+  { img: '/images/crop-avocado.jpg', icon: 'apple', text: 'Avocados, bananas and fresh fruit', go: function() { shopCat('produce'); } },
+  { img: '/images/crop-banana.jpg', icon: 'sparkles', text: 'Free farming advice from Zao, our AI advisor', go: function() { showPage('chat'); } },
+];
+var heroIdx = 0, heroTimer = null, heroListingsAdded = false;
+
+function heroSafeUrl(u) {
+  u = String(u || '');
+  if (!/^(data:image\/|https?:\/\/|\/)/.test(u)) return '';
+  return u.replace(/["'()\\\s]/g, function(c) { return encodeURIComponent(c); });
+}
+
+function heroRenderDots() {
+  var dots = document.getElementById('heroDots');
+  if (!dots) return;
+  dots.innerHTML = HERO_SLIDES.map(function(sl, i) {
+    return '<button type="button" role="tab" aria-label="Slide ' + (i + 1) + '" aria-selected="' + (i === heroIdx) + '"' + (i === heroIdx ? ' class="on"' : '') + ' onclick="heroShow(' + i + ', true)"></button>';
+  }).join('');
+}
+
+function heroShow(i, byUser) {
+  var box = document.getElementById('heroSlides');
+  if (!box || !HERO_SLIDES.length) return;
+  heroIdx = (i + HERO_SLIDES.length) % HERO_SLIDES.length;
+  var sl = HERO_SLIDES[heroIdx];
+  var layers = box.querySelectorAll('.hero-slide');
+  // Two layers that swap: the new image fades in over the old one.
+  var next = box.querySelector('.hero-slide:not(.on)') || layers[0];
+  var cur = box.querySelector('.hero-slide.on');
+  next.style.backgroundImage = 'url("' + heroSafeUrl(sl.img) + '")';
+  next.classList.remove('kb'); void next.offsetWidth; next.classList.add('on', 'kb');
+  if (cur && cur !== next) cur.classList.remove('on');
+  var tag = document.getElementById('heroSlideTag');
+  if (tag) {
+    tag.style.display = '';
+    tag.innerHTML = '<svg class=ic aria-hidden=true><use href=#i-' + sl.icon + '></use></svg><span>' + escChat(sl.text) + '</span><svg class="ic hero-tag-go" aria-hidden=true><use href=#i-chevron-left></use></svg>';
+    tag.onclick = sl.go;
+    tag.classList.remove('in'); void tag.offsetWidth; tag.classList.add('in');
+  }
+  heroRenderDots();
+  // Preload the following image so the next fade has nothing to wait for.
+  var after = HERO_SLIDES[(heroIdx + 1) % HERO_SLIDES.length];
+  if (after) { var im = new Image(); im.src = after.img; }
+  if (byUser) heroStart();
+}
+
+function heroStart() {
+  clearInterval(heroTimer);
+  var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  heroTimer = setInterval(function() {
+    if (document.hidden) return;
+    var home = document.getElementById('page-home');
+    if (home && !home.classList.contains('active')) return;
+    heroShow(heroIdx + 1);
+  }, reduce ? 9000 : 5500);
+}
+
+// Real listings with their own photos join the slideshow once loaded.
+function heroAddListings() {
+  if (heroListingsAdded || typeof PRODUCTS === 'undefined' || !PRODUCTS.length) return;
+  heroListingsAdded = true;
+  var picks = PRODUCTS.filter(function(p) { return p.hasPhoto && p.img && heroSafeUrl(p.img); }).slice(0, 5);
+  picks.forEach(function(p, k) {
+    var price = p.price ? ' · KSh ' + Number(p.price).toLocaleString() + ' per ' + p.unit : '';
+    var where = p.county ? ' · ' + p.county : '';
+    HERO_SLIDES.splice(1 + k * 2, 0, { img: p.img, icon: 'map-pin', text: p.name + price + where, go: function() { openListingSheet(p.id); } });
+  });
+  heroRenderDots();
+}
+
+function initHeroSlides() {
+  var box = document.getElementById('heroSlides');
+  if (!box) return;
+  box.innerHTML = '<div class="hero-slide"></div><div class="hero-slide"></div>';
+  heroShow(0);
+  heroStart();
+}
+
 function loadProducts() {
   return fetch('/api/trpc/market.list')
     .then(function(r){ return r.json(); })
@@ -123,6 +214,7 @@ function loadProducts() {
     .catch(function(err){ console.error('Failed to load listings', err); PRODUCTS = []; })
     .then(function(){
       productsLoaded = true;
+      heroAddListings();
       renderHomeGrid();
       renderShopGrid();
     });
@@ -1169,6 +1261,7 @@ function enterApp() {
       '</svg></div>',
       '<h2 class="auth-title">Welcome to Shamba Sokoni</h2>',
       '<p class="auth-sub" id="authSub">Sign in with your Google account to continue</p>',
+      '<div class="auth-lang"><span class="auth-lang-label notranslate">Choose your language · Chagua lugha</span>' + langPickerHTML() + '</div>',
       /* Google is the only way to sign in. */
       '<div id="auth-step-phone">',
         '<p class="auth-sub" id="authLoadingNote">Loading sign-in…</p>',
@@ -1419,11 +1512,112 @@ function refreshActivePageForAuth() {
   if (farmersPage && farmersPage.classList.contains('active') && typeof initFarmerFeed === 'function') initFarmerFeed();
 }
 
+/* ── SITE LANGUAGE ───────────────────────────────────────────────────────
+   The site is written in English. A user can choose Kiswahili when signing
+   in (or on My Account / in the footer); the page is then translated with
+   Google's website translator. The choice is kept on this device and on
+   the account (auth.setLanguage), and Zao replies in the same language. */
+var SITE_LANG = (function() { try { return localStorage.getItem('siteLang') === 'sw' ? 'sw' : 'en'; } catch (e) { return 'en'; } })();
+
+function langPickerHTML() {
+  var b = function(l, t) { return '<button type="button" class="lang-opt notranslate' + (SITE_LANG === l ? ' active' : '') + '" data-lang="' + l + '" onclick="setSiteLang(\'' + l + '\')">' + t + '</button>'; };
+  return '<div class="lang-pick notranslate" role="group" aria-label="Language">' + b('en', 'English') + b('sw', 'Kiswahili') + '</div>';
+}
+function syncLangButtons() {
+  document.querySelectorAll('.lang-opt').forEach(function(b) {
+    var on = b.getAttribute('data-lang') === SITE_LANG;
+    b.classList.toggle('active', on); b.setAttribute('aria-pressed', on ? 'true' : 'false');
+  });
+}
+
+function setSiteLang(lang, fromAccount) {
+  lang = lang === 'sw' ? 'sw' : 'en';
+  var changed = lang !== SITE_LANG;
+  SITE_LANG = lang;
+  try { localStorage.setItem('siteLang', lang); localStorage.setItem('chatLang', lang); } catch (e) {}
+  if (typeof setChatLang === 'function') setChatLang(lang);
+  syncLangButtons();
+  if (!fromAccount && CURRENT_USER) {
+    CURRENT_USER.preferredLang = lang;
+    fetch('/api/trpc/auth.setLanguage', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ json: { lang: lang } }) }).catch(function() {});
+  }
+  applySiteLang(changed);
+}
+
+function googTransCookie(val) {
+  var host = location.hostname;
+  var parts = ['', host, '.' + host.split('.').slice(-2).join('.')];
+  parts.forEach(function(d) {
+    var dom = d ? ';domain=' + d : '';
+    document.cookie = val
+      ? 'googtrans=' + val + ';path=/' + dom
+      : 'googtrans=;path=/;expires=Thu, 01 Jan 1970 00:00:00 GMT' + dom;
+  });
+}
+
+var _gtPromise = null;
+function loadGoogleTranslate() {
+  if (window.google && google.translate && google.translate.TranslateElement) return Promise.resolve();
+  if (_gtPromise) return _gtPromise;
+  _gtPromise = new Promise(function(resolve, reject) {
+    if (!document.getElementById('google_translate_element')) {
+      var host = document.createElement('div');
+      host.id = 'google_translate_element'; host.style.display = 'none';
+      document.body.appendChild(host);
+    }
+    window.googleTranslateElementInit = function() {
+      new google.translate.TranslateElement({ pageLanguage: 'en', includedLanguages: 'en,sw', autoDisplay: false }, 'google_translate_element');
+      resolve();
+    };
+    var sc = document.createElement('script');
+    sc.src = 'https://translate.google.com/translate_a/element.js?cb=googleTranslateElementInit';
+    sc.async = true;
+    sc.onerror = function() { _gtPromise = null; reject(new Error('translator unavailable')); };
+    document.head.appendChild(sc);
+  });
+  return _gtPromise;
+}
+
+function applySiteLang(changed) {
+  if (SITE_LANG === 'sw') {
+    googTransCookie('/en/sw');
+    loadGoogleTranslate().then(function() {
+      // Pick Kiswahili in Google's (hidden) language box; retry while it loads.
+      var tries = 0;
+      (function pick() {
+        var sel = document.querySelector('select.goog-te-combo');
+        if (sel && sel.options.length > 1) {
+          if (sel.value !== 'sw') { sel.value = 'sw'; sel.dispatchEvent(new Event('change')); }
+        } else if (tries++ < 40) setTimeout(pick, 150);
+      })();
+    }).catch(function() {
+      if (changed && typeof showToast === 'function') showToast('The translator could not load. Check your connection and try again.', 'error');
+    });
+  } else {
+    var wasTranslated = /(^|;\s*)googtrans=\/en\/sw/.test(document.cookie) || document.documentElement.classList.contains('translated-ltr');
+    googTransCookie('');
+    // Google's translator can't be switched off in place: reload in English.
+    if (wasTranslated && changed) location.reload();
+  }
+}
+syncLangButtons();
+if (SITE_LANG === 'sw') {
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function() { applySiteLang(false); });
+  else applySiteLang(false);
+}
+
 function checkAuthState() {
   return fetch('/api/trpc/auth.me')
     .then(function(r){ return r.json(); })
     .then(function(d) {
       CURRENT_USER = (d && d.result && d.result.data && d.result.data.json) || null;
+      // Keep the device and the account on the same language: the account
+      // wins once it has one; a choice made while signing up is saved to it.
+      if (CURRENT_USER) {
+        var chosen = null; try { chosen = localStorage.getItem('siteLang'); } catch (e) {}
+        if (CURRENT_USER.preferredLang && CURRENT_USER.preferredLang !== SITE_LANG) setSiteLang(CURRENT_USER.preferredLang, true);
+        else if (!CURRENT_USER.preferredLang && chosen) setSiteLang(SITE_LANG);
+      }
       refreshActivePageForAuth();
       prefillSellForm();
     })
@@ -2121,7 +2315,7 @@ function loadRecommendation(forceRefresh) {
   content.innerHTML = '<p style="text-align:center;padding:20px;color:var(--grey-text)"><svg class=ic aria-hidden=true><use href=#i-sparkles></use></svg> Thinking about your farm…</p>';
   if (btn) btn.disabled = true;
 
-  fetch('/api/trpc/advisory.getRecommendation?input=' + encodeURIComponent(JSON.stringify({ json: { lang: CHAT_LANG || 'en', refresh: !!forceRefresh } })))
+  fetch('/api/trpc/advisory.getRecommendation?input=' + encodeURIComponent(JSON.stringify({ json: { lang: (typeof CHAT_LANG !== 'undefined' && CHAT_LANG) || 'en', refresh: !!forceRefresh } })))
     .then(function(r){ return r.json(); })
     .then(function(data) {
       if (data.error) throw new Error(trpcErrorMessage(data.error) || 'Could not load your recommendation');
@@ -2762,11 +2956,6 @@ function prefillSellForm() {
 }
 
 /* ── HOME: live stats + prices (real data only, nothing hard-coded) ── */
-function shortKes(n) {
-  if (n >= 1e6) return (n / 1e6).toFixed(n >= 1e7 ? 0 : 1).replace(/\.0$/, '') + 'M';
-  if (n >= 1e3) return (n / 1e3).toFixed(n >= 1e4 ? 0 : 1).replace(/\.0$/, '') + 'K';
-  return String(n);
-}
 function loadHomeStats() {
   fetch('/api/trpc/market.publicStats')
     .then(function(r){ return r.json(); })
@@ -2778,7 +2967,6 @@ function loadHomeStats() {
       set('statFarmers', Number(st.farmers || 0).toLocaleString());
       set('statListings', Number(st.listings || 0).toLocaleString());
       set('statCounties', Number(st.counties || 0).toLocaleString());
-      set('statTraded', shortKes(Number(st.tradedKes || 0)));
       var strip = document.getElementById('statsStrip');
       if (strip) strip.style.display = '';
     })
@@ -2822,6 +3010,7 @@ loadHomePrices();
 updateCart();
 document.querySelectorAll('.buyer-location-sel').forEach(function(sel){ sel.value = BUYER_LOCATION; });
 updateNearMeBanner();
+initHeroSlides();
 loadProducts();
 loadNearbyFarmers();
 

@@ -96,11 +96,7 @@ var ZAO = {
   loadedFor: undefined, // which user id the page was last loaded for
 };
 
-function escChat(s) {
-  return String(s == null ? '' : s).replace(/[&<>"']/g, function(c) {
-    return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
-  });
-}
+// escChat() lives in site.js (shared by the whole site).
 function zIcon(id) { return '<svg class=ic aria-hidden=true><use href=#' + id + '></use></svg>'; }
 
 /* ── Markdown (safe subset: escaped first, then formatted) ─────────────── */

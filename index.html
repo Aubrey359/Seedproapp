@@ -36,7 +36,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&family=Lato:wght@400;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
-  <link rel="stylesheet" href="/site.css?v=20261211b" />
+  <link rel="stylesheet" href="/site.css?v=20261211c" />
   <style>
     .page { display: none; }
     .page.active { display: block; }
@@ -73,7 +73,7 @@
     <div class="nav-logo" onclick="showPage('home')" style="cursor:pointer">
       <div class="nav-logo-icon"><img src="/images/logo.png" alt="Shamba Sokoni" /></div>
       <div>
-        <div class="logo-text">Shamba Sokoni</div>
+        <div class="logo-text notranslate">Shamba Sokoni</div>
         <div class="logo-tagline">Grow. Trade. Prosper.</div>
       </div>
     </div>
@@ -96,6 +96,7 @@
   </div>
   <div class="nav-bottom">
     <button class="nav-link active" id="nl-home" onclick="showPage('home')"><svg class="nav-link-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12l9-9 9 9"/><path d="M5 10v10a1 1 0 001 1h4v-6h4v6h4a1 1 0 001-1V10"/></svg>Home</button>
+    <button class="nav-link" id="nl-chat" onclick="showPage('chat')"><svg class="nav-link-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l1.6 5.4L19 9l-5.4 1.6L12 16l-1.6-5.4L5 9l5.4-1.6L12 2z"/><circle cx="18.5" cy="17" r="1.3" fill="currentColor" stroke="none"/></svg>Ask AI</button>
     <button class="nav-link" id="nl-shop" onclick="showPage('shop')"><svg class="nav-link-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 7h12l1.2 13.2a1 1 0 01-1 1.8H5.8a1 1 0 01-1-1.8L6 7z"/><path d="M9 10V6a3 3 0 016 0v4"/></svg>Shop</button>
     <button class="nav-link" id="nl-farmers" onclick="showPage('farmers')"><svg class="nav-link-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 20c0-3.5 2.5-6 5.5-6s5.5 2.5 5.5 6"/><circle cx="17" cy="9" r="2.6"/><path d="M15.5 20c.3-2.8 2-5 4.5-5.2"/></svg>Farmer Next Door</button>
     <button class="nav-link" id="nl-blog" onclick="showPage('blog')"><svg class="nav-link-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3h7l4 4v13a1 1 0 01-1 1H7a1 1 0 01-1-1V4a1 1 0 011-1z"/><path d="M14 3v4h4"/><path d="M9 12h6M9 15.5h6M9 8.5h2"/></svg>Blog</button>
@@ -104,7 +105,6 @@
     <button class="nav-link" id="nl-sell" onclick="showPage('sell')"><svg class="nav-link-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 21c0-9 5-16 15-16 0 10-6 16-15 16z"/><path d="M5 21c2-5 6-9 11-12"/></svg>Sell Produce</button>
     <button class="nav-link" id="nl-farm" onclick="showPage('farm')"><svg class="nav-link-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21V4"/><path d="M12 6l-3-2M12 6l3-2M12 10l-3-2M12 10l3-2M12 14l-3-2M12 14l3-2"/></svg>My Farm</button>
     <button class="nav-link" id="nl-orders" onclick="showPage('orders')"><svg class="nav-link-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8l-9-5-9 5 9 5 9-5z"/><path d="M3 8v8l9 5 9-5V8"/><path d="M12 13v8"/></svg>My Orders</button>
-    <button class="nav-link" id="nl-chat" onclick="showPage('chat')"><svg class="nav-link-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l1.6 5.4L19 9l-5.4 1.6L12 16l-1.6-5.4L5 9l5.4-1.6L12 2z"/><circle cx="18.5" cy="17" r="1.3" fill="currentColor" stroke="none"/></svg>Ask AI</button>
   </div>
 </nav>
 
@@ -113,8 +113,11 @@
 
   <!-- HERO -->
   <div class="hero-banner">
+    <div class="hero-slides" id="heroSlides" aria-hidden="true"></div>
+    <button class="hero-slide-tag" id="heroSlideTag" type="button" style="display:none"></button>
+    <div class="hero-dots" id="heroDots" role="tablist" aria-label="Slides"></div>
     <div class="hero-content">
-      <div class="hero-tag"><svg class=ic aria-hidden=true><use href=#i-leaf></use></svg> Kenya's Farmer Marketplace · Soko la Wakulima</div>
+      <div class="hero-tag"><svg class=ic aria-hidden=true><use href=#i-leaf></use></svg> Kenya's Farmer Marketplace</div>
       <h1 id="heroHeadline">Fresh from the shamba,<br/><em>straight to you</em></h1>
       <p id="heroSubtext">Buy fresh produce straight from Kenyan farmers. No middlemen. Pay with M-Pesa. Delivered to your door.</p>
       <div class="hero-btns">
@@ -129,19 +132,19 @@
     </div>
   </div>
 
-  <!-- QUICK ACTIONS — big bilingual tiles for the four main jobs -->
+  <!-- QUICK ACTIONS — big tiles for the four main jobs -->
   <div class="quick-actions">
     <div class="qa-head">
-      <div class="qa-greet">Karibu! <svg class=ic aria-hidden=true><use href=#i-hand></use></svg></div>
+      <div class="qa-greet">Welcome! <svg class=ic aria-hidden=true><use href=#i-hand></use></svg></div>
       <div class="qa-title">What would you like to do today?</div>
     </div>
     <div class="qa-grid">
-      <button class="qa-tile qa-sell" onclick="showPage('sell')"><span class="qa-ico"><svg class=ic aria-hidden=true><use href=#i-wheat></use></svg></span><span class="qa-sw">Uza Mazao</span><span class="qa-en">Sell your harvest</span></button>
-      <button class="qa-tile qa-buy" onclick="showPage('shop')"><span class="qa-ico"><svg class=ic aria-hidden=true><use href=#i-shopping-cart></use></svg></span><span class="qa-sw">Nunua</span><span class="qa-en">Buy fresh produce</span></button>
-      <button class="qa-tile qa-prices" onclick="showPage('prices')"><span class="qa-ico"><svg class=ic aria-hidden=true><use href=#i-trending-up></use></svg></span><span class="qa-sw">Bei za Soko</span><span class="qa-en">Today's market prices</span></button>
-      <button class="qa-tile qa-scan" onclick="showPage('scan')"><span class="qa-ico"><svg class=ic aria-hidden=true><use href=#i-camera></use></svg></span><span class="qa-sw">Pima Mmea</span><span class="qa-en">Scan &amp; verify a crop</span></button>
+      <button class="qa-tile qa-sell" onclick="showPage('sell')"><span class="qa-ico"><svg class=ic aria-hidden=true><use href=#i-wheat></use></svg></span><span class="qa-sw">Sell</span><span class="qa-en">Sell your harvest</span></button>
+      <button class="qa-tile qa-buy" onclick="showPage('shop')"><span class="qa-ico"><svg class=ic aria-hidden=true><use href=#i-shopping-cart></use></svg></span><span class="qa-sw">Buy</span><span class="qa-en">Buy fresh produce</span></button>
+      <button class="qa-tile qa-prices" onclick="showPage('prices')"><span class="qa-ico"><svg class=ic aria-hidden=true><use href=#i-trending-up></use></svg></span><span class="qa-sw">Market Prices</span><span class="qa-en">Today's market prices</span></button>
+      <button class="qa-tile qa-scan" onclick="showPage('scan')"><span class="qa-ico"><svg class=ic aria-hidden=true><use href=#i-camera></use></svg></span><span class="qa-sw">Scan a Plant</span><span class="qa-en">Scan &amp; verify a crop</span></button>
     </div>
-    <a class="qa-whatsapp" href="https://wa.me/254794446287?text=Habari%20Shamba%20Sokoni%2C%20I%20want%20to%20sell%20my%20produce" target="_blank" rel="noopener"><svg class=ic aria-hidden=true><use href=#i-message-circle></use></svg> No smartphone data? Sell via WhatsApp or SMS — no app needed</a>
+    <a class="qa-whatsapp" href="https://wa.me/254794446287?text=Hello%20Shamba%20Sokoni%2C%20I%20want%20to%20sell%20my%20produce" target="_blank" rel="noopener"><svg class=ic aria-hidden=true><use href=#i-message-circle></use></svg> No smartphone data? Sell via WhatsApp or SMS — no app needed</a>
   </div>
 
   <!-- STATS -->
@@ -160,11 +163,6 @@
       <div class="stat-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s7-7.5 7-12.5A7 7 0 105 8.5C5 13.5 12 21 12 21z"/><circle cx="12" cy="8.5" r="2.5"/></svg></div>
       <div class="stat-num" id="statCounties">—</div>
       <div class="stat-lbl">Counties</div>
-    </div>
-    <div class="stat-item">
-      <div class="stat-icon"><img class="mpesa-icon" src="/images/mpesa-logo.png" alt="M-Pesa" /></div>
-      <div class="stat-num" id="statTraded">—</div>
-      <div class="stat-lbl">KSh Traded</div>
     </div>
   </div>
 
@@ -237,33 +235,6 @@
     </div>
   </div>
 
-  <!-- CHALLENGE / SOLUTION -->
-  <div class="cs-section">
-    <div class="section-title">Real Problems, Real Fixes</div>
-    <div class="cs-grid">
-      <div class="cs-card">
-        <div class="cs-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="7" rx="6" ry="2.5"/><path d="M6 7v10a6 2.5 0 0012 0V7"/><path d="M6 12a6 2.5 0 0012 0"/></svg></div>
-        <div class="cs-challenge"><span class="cs-label">The problem</span>Middlemen buy harvests cheap and resell high — farmers rarely see fair market price.</div>
-        <div class="cs-solution"><span class="cs-label">Shamba Sokoni</span>Sell direct to buyers. Zero commission, you set the price.</div>
-      </div>
-      <div class="cs-card">
-        <div class="cs-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M9 6h6v6H9z"/><path d="M11 18h2"/></svg></div>
-        <div class="cs-challenge"><span class="cs-label">The problem</span>Most smallholder farmers have no smartphone or data — digital marketplaces lock them out.</div>
-        <div class="cs-solution"><span class="cs-label">Shamba Sokoni</span>List and sell entirely over WhatsApp or plain SMS. No app, no data plan required.</div>
-      </div>
-      <div class="cs-card">
-        <div class="cs-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l7 3v6c0 5-3 8.5-7 11-4-2.5-7-6-7-11V5l7-3z"/><path d="M8.5 12.5l2.3 2.3 4.7-5"/></svg></div>
-        <div class="cs-challenge"><span class="cs-label">The problem</span>Buyers can't tell a real listing from an exaggerated one until they've already traveled to see it.</div>
-        <div class="cs-solution"><span class="cs-label">Shamba Sokoni</span>AI photo verification plus an earned Verified Seller badge — trust before anyone travels.</div>
-      </div>
-      <div class="cs-card">
-        <div class="cs-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18"/><circle cx="17" cy="14.5" r="1.3" fill="currentColor" stroke="none"/></svg></div>
-        <div class="cs-challenge"><span class="cs-label">The problem</span>Cash payments after a harvest sale mean travel risk, and settling up can take days.</div>
-        <div class="cs-solution"><span class="cs-label">Shamba Sokoni</span>M-Pesa, Pesapal, or PayPal at checkout — payment lands directly, no cash changing hands.</div>
-      </div>
-    </div>
-  </div>
-
   <!-- HOME CTA -->
   <div class="home-cta">
     <h2>Start Selling Your Harvest Today</h2>
@@ -273,8 +244,9 @@
   </div>
 
   <footer class="footer-rich">
-    <div class="footer-logo-row"><div class="footer-logo-icon"><img src="/images/logo.png" alt="" /></div><div class="footer-logo-name">Shamba Sokoni</div></div>
+    <div class="footer-logo-row"><div class="footer-logo-icon"><img src="/images/logo.png" alt="" /></div><div class="footer-logo-name notranslate">Shamba Sokoni</div></div>
     <div class="footer-tagline">Grow. Trade. Prosper.</div>
+    <div class="footer-lang notranslate"><span>Language</span><div class="lang-pick" role="group" aria-label="Language"><button type="button" class="lang-opt notranslate active" data-lang="en" onclick="setSiteLang('en')">English</button><button type="button" class="lang-opt notranslate" data-lang="sw" onclick="setSiteLang('sw')">Kiswahili</button></div></div>
     <div class="footer-payment-badge"><img class="mpesa-icon" src="/images/mpesa-logo.png" alt="M-Pesa" /><img class="pay-logo-icon" src="/images/paypal-logo.png" alt="PayPal" /><img class="pay-logo-icon pesapal" src="/images/pesapal-logo.png" alt="Pesapal" /></div>
     <hr class="footer-hr"/>
     <div class="footer-bottom">
@@ -353,7 +325,7 @@
   </div>
 
   <footer class="footer-rich">
-    <div class="footer-logo-row"><div class="footer-logo-icon"><img src="/images/logo.png" alt="" /></div><div class="footer-logo-name">Shamba Sokoni</div></div>
+    <div class="footer-logo-row"><div class="footer-logo-icon"><img src="/images/logo.png" alt="" /></div><div class="footer-logo-name notranslate">Shamba Sokoni</div></div>
     <div class="footer-tagline">Grow. Trade. Prosper.</div>
     <div class="footer-payment-badge"><img class="mpesa-icon" src="/images/mpesa-logo.png" alt="M-Pesa" /><img class="pay-logo-icon" src="/images/paypal-logo.png" alt="PayPal" /><img class="pay-logo-icon pesapal" src="/images/pesapal-logo.png" alt="Pesapal" /></div>
     <hr class="footer-hr"/>
@@ -426,7 +398,7 @@
   </div>
 
   <footer class="footer-rich">
-    <div class="footer-logo-row"><div class="footer-logo-icon"><img src="/images/logo.png" alt="" /></div><div class="footer-logo-name">Shamba Sokoni</div></div>
+    <div class="footer-logo-row"><div class="footer-logo-icon"><img src="/images/logo.png" alt="" /></div><div class="footer-logo-name notranslate">Shamba Sokoni</div></div>
     <div class="footer-tagline">Grow. Trade. Prosper.</div>
     <div class="footer-payment-badge"><img class="mpesa-icon" src="/images/mpesa-logo.png" alt="M-Pesa" /><img class="pay-logo-icon" src="/images/paypal-logo.png" alt="PayPal" /><img class="pay-logo-icon pesapal" src="/images/pesapal-logo.png" alt="Pesapal" /></div>
     <hr class="footer-hr"/>
@@ -498,7 +470,7 @@
   </div>
 
   <footer class="footer-rich">
-    <div class="footer-logo-row"><div class="footer-logo-icon"><img src="/images/logo.png" alt="" /></div><div class="footer-logo-name">Shamba Sokoni</div></div>
+    <div class="footer-logo-row"><div class="footer-logo-icon"><img src="/images/logo.png" alt="" /></div><div class="footer-logo-name notranslate">Shamba Sokoni</div></div>
     <div class="footer-tagline">Grow. Trade. Prosper.</div>
     <div class="footer-payment-badge"><img class="mpesa-icon" src="/images/mpesa-logo.png" alt="M-Pesa" /><img class="pay-logo-icon" src="/images/paypal-logo.png" alt="PayPal" /><img class="pay-logo-icon pesapal" src="/images/pesapal-logo.png" alt="Pesapal" /></div>
     <hr class="footer-hr"/>
@@ -543,7 +515,7 @@
   </div>
 
   <footer class="footer-rich">
-    <div class="footer-logo-row"><div class="footer-logo-icon"><img src="/images/logo.png" alt="" /></div><div class="footer-logo-name">Shamba Sokoni</div></div>
+    <div class="footer-logo-row"><div class="footer-logo-icon"><img src="/images/logo.png" alt="" /></div><div class="footer-logo-name notranslate">Shamba Sokoni</div></div>
     <div class="footer-tagline">Grow. Trade. Prosper.</div>
     <div class="footer-payment-badge"><img class="mpesa-icon" src="/images/mpesa-logo.png" alt="M-Pesa" /><img class="pay-logo-icon" src="/images/paypal-logo.png" alt="PayPal" /><img class="pay-logo-icon pesapal" src="/images/pesapal-logo.png" alt="Pesapal" /></div>
     <hr class="footer-hr"/>
@@ -595,6 +567,7 @@
       </div>
       <div class="account-info-row"><span>Location</span><strong id="acctLocation">—</strong></div>
       <button type="button" class="use-loc-btn" style="margin-top:6px" onclick="useMyLocation()"><svg class=ic aria-hidden=true><use href=#i-map-pin></use></svg> Set from my location</button>
+      <div class="account-info-row acct-lang-row"><span>Language</span><div class="lang-pick notranslate" role="group" aria-label="Language"><button type="button" class="lang-opt notranslate active" data-lang="en" onclick="setSiteLang('en')">English</button><button type="button" class="lang-opt notranslate" data-lang="sw" onclick="setSiteLang('sw')">Kiswahili</button></div></div>
       <a id="acctAdminLink" href="/admin.html" class="btn-primary" style="display:none;width:100%;height:46px;justify-content:center;margin-top:12px;text-decoration:none"><svg class=ic aria-hidden=true><use href=#i-shield></use></svg> Open Admin Panel</a>
     </div>
 
@@ -647,7 +620,7 @@
   </div>
 
   <footer class="footer-rich">
-    <div class="footer-logo-row"><div class="footer-logo-icon"><img src="/images/logo.png" alt="" /></div><div class="footer-logo-name">Shamba Sokoni</div></div>
+    <div class="footer-logo-row"><div class="footer-logo-icon"><img src="/images/logo.png" alt="" /></div><div class="footer-logo-name notranslate">Shamba Sokoni</div></div>
     <div class="footer-tagline">Grow. Trade. Prosper.</div>
     <div class="footer-payment-badge"><img class="mpesa-icon" src="/images/mpesa-logo.png" alt="M-Pesa" /><img class="pay-logo-icon" src="/images/paypal-logo.png" alt="PayPal" /><img class="pay-logo-icon pesapal" src="/images/pesapal-logo.png" alt="Pesapal" /></div>
     <hr class="footer-hr"/>
@@ -704,7 +677,7 @@
   </div>
 
   <footer class="footer-min">
-    <div class="footer-logo-row"><div class="footer-logo-icon"><img src="/images/logo.png" alt="" /></div><div class="footer-logo-name">Shamba Sokoni</div></div>
+    <div class="footer-logo-row"><div class="footer-logo-icon"><img src="/images/logo.png" alt="" /></div><div class="footer-logo-name notranslate">Shamba Sokoni</div></div>
     <div class="footer-copy">© 2026 Shamba Sokoni <span class="footer-legal"><a href="/safety.html">Safety</a><span class="sep">·</span><a href="/privacy.html">Privacy</a><span class="sep">·</span><a href="/terms.html">Terms</a></span></div>
   </footer>
 </div>
@@ -738,7 +711,7 @@
   </div>
 
   <footer class="footer-min">
-    <div class="footer-logo-row"><div class="footer-logo-icon"><img src="/images/logo.png" alt="" /></div><div class="footer-logo-name">Shamba Sokoni</div></div>
+    <div class="footer-logo-row"><div class="footer-logo-icon"><img src="/images/logo.png" alt="" /></div><div class="footer-logo-name notranslate">Shamba Sokoni</div></div>
     <div class="footer-copy">© 2026 Shamba Sokoni <span class="footer-legal"><a href="/safety.html">Safety</a><span class="sep">·</span><a href="/privacy.html">Privacy</a><span class="sep">·</span><a href="/terms.html">Terms</a></span></div>
   </footer>
 </div>
@@ -773,7 +746,7 @@
   </div>
 
   <footer class="footer-rich">
-    <div class="footer-logo-row"><div class="footer-logo-icon"><img src="/images/logo.png" alt="" /></div><div class="footer-logo-name">Shamba Sokoni</div></div>
+    <div class="footer-logo-row"><div class="footer-logo-icon"><img src="/images/logo.png" alt="" /></div><div class="footer-logo-name notranslate">Shamba Sokoni</div></div>
     <div class="footer-tagline">Grow. Trade. Prosper.</div>
     <div class="footer-payment-badge"><img class="mpesa-icon" src="/images/mpesa-logo.png" alt="M-Pesa" /><img class="pay-logo-icon" src="/images/paypal-logo.png" alt="PayPal" /><img class="pay-logo-icon pesapal" src="/images/pesapal-logo.png" alt="Pesapal" /></div>
     <hr class="footer-hr"/>
@@ -826,7 +799,7 @@
   </div>
 
   <footer class="footer-rich">
-    <div class="footer-logo-row"><div class="footer-logo-icon"><img src="/images/logo.png" alt="" /></div><div class="footer-logo-name">Shamba Sokoni</div></div>
+    <div class="footer-logo-row"><div class="footer-logo-icon"><img src="/images/logo.png" alt="" /></div><div class="footer-logo-name notranslate">Shamba Sokoni</div></div>
     <div class="footer-tagline">Grow. Trade. Prosper.</div>
     <div class="footer-payment-badge"><img class="mpesa-icon" src="/images/mpesa-logo.png" alt="M-Pesa" /><img class="pay-logo-icon" src="/images/paypal-logo.png" alt="PayPal" /><img class="pay-logo-icon pesapal" src="/images/pesapal-logo.png" alt="Pesapal" /></div>
     <hr class="footer-hr"/>
@@ -915,7 +888,7 @@
   </div>
 
   <footer class="footer-rich">
-    <div class="footer-logo-row"><div class="footer-logo-icon"><img src="/images/logo.png" alt="" /></div><div class="footer-logo-name">Shamba Sokoni</div></div>
+    <div class="footer-logo-row"><div class="footer-logo-icon"><img src="/images/logo.png" alt="" /></div><div class="footer-logo-name notranslate">Shamba Sokoni</div></div>
     <div class="footer-tagline">Grow. Trade. Prosper.</div>
     <div class="footer-payment-badge"><img class="mpesa-icon" src="/images/mpesa-logo.png" alt="M-Pesa" /><img class="pay-logo-icon" src="/images/paypal-logo.png" alt="PayPal" /><img class="pay-logo-icon pesapal" src="/images/pesapal-logo.png" alt="Pesapal" /></div>
     <hr class="footer-hr"/>
@@ -1029,7 +1002,7 @@
   </div>
 
   <footer class="footer-rich">
-    <div class="footer-logo-row"><div class="footer-logo-icon"><img src="/images/logo.png" alt="" /></div><div class="footer-logo-name">Shamba Sokoni</div></div>
+    <div class="footer-logo-row"><div class="footer-logo-icon"><img src="/images/logo.png" alt="" /></div><div class="footer-logo-name notranslate">Shamba Sokoni</div></div>
     <div class="footer-tagline">Grow. Trade. Prosper.</div>
     <div class="footer-payment-badge"><img class="mpesa-icon" src="/images/mpesa-logo.png" alt="M-Pesa" /><img class="pay-logo-icon" src="/images/paypal-logo.png" alt="PayPal" /><img class="pay-logo-icon pesapal" src="/images/pesapal-logo.png" alt="Pesapal" /></div>
     <hr class="footer-hr"/>
@@ -1234,7 +1207,7 @@
   </div>
 
   <footer class="footer-rich">
-    <div class="footer-logo-row"><div class="footer-logo-icon"><img src="/images/logo.png" alt="" /></div><div class="footer-logo-name">Shamba Sokoni</div></div>
+    <div class="footer-logo-row"><div class="footer-logo-icon"><img src="/images/logo.png" alt="" /></div><div class="footer-logo-name notranslate">Shamba Sokoni</div></div>
     <div class="footer-tagline">Grow. Trade. Prosper.</div>
     <div class="footer-payment-badge"><img class="mpesa-icon" src="/images/mpesa-logo.png" alt="M-Pesa" /><img class="pay-logo-icon" src="/images/paypal-logo.png" alt="PayPal" /><img class="pay-logo-icon pesapal" src="/images/pesapal-logo.png" alt="Pesapal" /></div>
     <hr class="footer-hr"/>
@@ -1259,7 +1232,7 @@
   </div>
 
   <div class="chat-page-bg">
-    <div class="chat-card">
+    <div class="chat-card notranslate">
       <div class="chat-card-head">
         <div class="chat-card-avatar"><svg viewBox="0 0 40 40"><defs><linearGradient id="zaoAvHead" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#4AF0A0"/><stop offset="100%" stop-color="#16A863"/></linearGradient></defs><circle cx="20" cy="20" r="20" fill="url(#zaoAvHead)"/><path d="M20 30V18" stroke="#fff" stroke-width="2.2" stroke-linecap="round" fill="none"/><path d="M20 18c0-5-4-8-9-8 0 5 4 8 9 8z" fill="#fff"/><path d="M20 18c0-5 4-8 9-8 0 5-4 8-9 8z" fill="#fff" opacity=".82"/><circle cx="16.5" cy="27" r="1.4" fill="#0E6B3D"/><circle cx="23.5" cy="27" r="1.4" fill="#0E6B3D"/><path d="M17 30.2c1.2 1.1 4.8 1.1 6 0" stroke="#0E6B3D" stroke-width="1.4" stroke-linecap="round" fill="none"/></svg></div>
         <div>
@@ -1313,7 +1286,7 @@
   </div>
 
   <footer class="footer-rich">
-    <div class="footer-logo-row"><div class="footer-logo-icon"><img src="/images/logo.png" alt="" /></div><div class="footer-logo-name">Shamba Sokoni</div></div>
+    <div class="footer-logo-row"><div class="footer-logo-icon"><img src="/images/logo.png" alt="" /></div><div class="footer-logo-name notranslate">Shamba Sokoni</div></div>
     <div class="footer-tagline">Grow. Trade. Prosper.</div>
     <div class="footer-payment-badge"><img class="mpesa-icon" src="/images/mpesa-logo.png" alt="M-Pesa" /><img class="pay-logo-icon" src="/images/paypal-logo.png" alt="PayPal" /><img class="pay-logo-icon pesapal" src="/images/pesapal-logo.png" alt="Pesapal" /></div>
     <hr class="footer-hr"/>
@@ -1512,7 +1485,7 @@
 <div id="root"></div>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
-<script src="/site.js?v=20261211b" onerror="var s=document.createElement('script');s.src='public/site.js';document.head.appendChild(s)"></script>
+<script src="/site.js?v=20261211c" onerror="var s=document.createElement('script');s.src='public/site.js';document.head.appendChild(s)"></script>
 <script>
 // @ts-nocheck — browser glue. Shared helpers (renderHomeGrid, renderShopGrid, setCat,
 // showToast, updateCart, enterApp, toggleCart, checkout, etc.) are defined globally in
@@ -1814,7 +1787,7 @@ document.addEventListener('DOMContentLoaded', function() {
   zaoPhoto.src = '/images/zao-avatar.jpg';
 });
 </script>
-<script src="/listing-form.js?v=20261211b"></script>
-<script src="/zao.js?v=20261211b"></script>
+<script src="/listing-form.js?v=20261211c"></script>
+<script src="/zao.js?v=20261211c"></script>
 </body>
 </html>
