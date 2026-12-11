@@ -29,6 +29,10 @@ import { checkAndFirePriceAlerts } from "./prices-router";
 import { activatePendingListingsOf } from "./lib/listing-review";
 import { alertBuyersOfListing } from "./whatsapp/notify";
 import { removeDuplicateListings } from "./lib/my-listings";
+import { z } from "zod";
+import { listingCategories } from "@db/schema";
+import { getCategories, invalidateCategoryCache } from "./lib/categories-store";
+import { DEFAULT_CATEGORIES, UNITS } from "./lib/listing-categories";
 import { payoutState, openDisputeOrderIds } from "./lib/payouts";
 
 const SETTINGS_FIELDS = [
@@ -693,6 +697,113 @@ admin.post(
       const id = await nextSeq("announcements");
       await announcements.create({ id, ...set });
     }
+    return c.json({ dbConnected: true, ok: true });
+  }),
+);
+
+// ── Listing categories (what can be sold, and what the Sell form asks) ──
+const slugRe = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+const txt = (max: number) => z.string().trim().max(max);
+const fieldSchema = z.object({
+  key: z.string().regex(/^[a-zA-Z][a-zA-Z0-9]{0,30}$/, "Field keys are letters and numbers, e.g. bagWeight"),
+  label: txt(80).min(1),
+  type: z.enum(["text", "number", "select", "yesno", "textarea", "date"]),
+  options: z.array(txt(60).min(1)).max(40).optional(),
+  required: z.boolean().optional(),
+  placeholder: txt(80).optional(),
+  hint: txt(160).optional(),
+  suffix: txt(20).optional(),
+  min: z.number().optional(),
+  max: z.number().optional(),
+  onlyFor: z.array(z.string().regex(slugRe)).max(60).optional(),
+  notFor: z.array(z.string().regex(slugRe)).max(60).optional(),
+  showIf: z.object({ key: z.string().max(31), values: z.array(txt(60)).max(20) }).optional(),
+  optional: z.boolean().optional(),
+  filter: z.boolean().optional(),
+  card: z.boolean().optional(),
+  yesLabel: txt(40).optional(),
+}).refine((f) => f.type !== "select" || (f.options && f.options.length > 0), { message: "A select field needs options" });
+const unitName = z.string().trim().toLowerCase().regex(/^[a-z0-9][a-z0-9 .\-/()]{0,19}$/, "Unit names are short, e.g. 50 kg bag");
+const categorySchema = z.object({
+  slug: z.string().regex(slugRe, "Slug: lowercase letters, numbers and dashes"),
+  name: txt(60).min(2),
+  short: txt(80).optional(),
+  icon: z.string().regex(/^[a-z0-9-]{1,30}$/).optional(),
+  order: z.number().int().min(0).max(999).optional(),
+  active: z.boolean().optional(),
+  productLabel: txt(40).optional(),
+  productPlaceholder: txt(60).optional(),
+  variety: z.object({ label: txt(40).min(1), placeholder: txt(60).optional() }).nullable().optional(),
+  units: z.array(unitName).min(1).max(30),
+  customUnit: z.boolean().optional(),
+  packPricing: z.boolean().optional(),
+  minOrder: z.boolean().optional(),
+  quantityLabel: txt(80).optional(),
+  priceLabel: txt(60).optional(),
+  unitLabel: txt(40).optional(),
+  descriptionPlaceholder: txt(160).optional(),
+  subcategories: z.array(z.object({
+    slug: z.string().regex(slugRe),
+    name: txt(60).min(1),
+    products: z.array(txt(60).min(1)).max(80).optional(),
+    units: z.array(unitName).max(30).optional(),
+    defaults: z.record(z.string().max(31), txt(60)).optional(),
+  })).min(1).max(60),
+  fields: z.array(fieldSchema).max(40),
+}).superRefine((c, ctx) => {
+  const subs = c.subcategories.map((s) => s.slug);
+  if (new Set(subs).size !== subs.length) ctx.addIssue({ code: "custom", message: "Two subcategories have the same slug" });
+  const keys = c.fields.map((f) => f.key);
+  if (new Set(keys).size !== keys.length) ctx.addIssue({ code: "custom", message: "Two fields have the same key" });
+});
+
+admin.get(
+  "/listing-categories",
+  guard(async (c) => {
+    const rows = await getCategories(true);
+    const counts: any[] = await listings.aggregate([
+      { $match: { status: { $ne: "removed" } } },
+      { $group: { _id: "$categorySlug", n: { $sum: 1 } } },
+    ]);
+    return c.json({
+      dbConnected: true,
+      categories: rows,
+      units: UNITS,
+      defaults: DEFAULT_CATEGORIES.map((d) => d.slug),
+      counts: Object.fromEntries(counts.map((x) => [x._id || "produce", x.n])),
+    });
+  }),
+);
+
+admin.post(
+  "/listing-categories/save",
+  guard(async (c) => {
+    const body = await c.req.json().catch(() => null);
+    const parsed = categorySchema.safeParse(body);
+    if (!parsed.success) {
+      const i = parsed.error.issues[0];
+      return c.json({ error: `${i.path.join(".") || "category"}: ${i.message}` }, 400);
+    }
+    const def = parsed.data;
+    await listingCategories.updateOne(
+      { slug: def.slug },
+      { $set: { slug: def.slug, name: def.name, def, order: def.order ?? 99, active: def.active !== false } },
+      { upsert: true },
+    );
+    invalidateCategoryCache();
+    return c.json({ dbConnected: true, ok: true });
+  }),
+);
+
+// Puts a built-in category back to how it ships (undoes admin edits).
+admin.post(
+  "/listing-categories/reset",
+  guard(async (c) => {
+    const { slug } = await c.req.json();
+    const d = DEFAULT_CATEGORIES.find((x) => x.slug === slug);
+    if (!d) return c.json({ error: "Only built-in categories can be reset" }, 400);
+    await listingCategories.updateOne({ slug }, { $set: { name: d.name, def: d, order: d.order ?? 99, active: true } }, { upsert: true });
+    invalidateCategoryCache();
     return c.json({ dbConnected: true, ok: true });
   }),
 );

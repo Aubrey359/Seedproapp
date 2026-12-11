@@ -18,6 +18,7 @@ import { initialListingStatus } from "../lib/listing-review";
 import { hasAcceptedSellerTerms, recordSellerTermsAcceptance } from "../lib/seller-terms";
 import { generateAdvisoryResponse } from "../advisory-router";
 import { sellerRemoveListing, sellerSetStatus, findExistingDuplicate } from "../lib/my-listings";
+import { produceSubFor } from "../lib/listing-categories";
 import { displayName, parsePrice, priceForText, qtyText, unitIn, unitName, varietiesFor } from "../lib/selling-units";
 
 function titleCase(s: string): string {
@@ -277,6 +278,8 @@ async function route(user: any, session: any, msg: string, photo?: string | null
         variety: draft.variety || undefined,
         packSize: draft.packSize || 1,
         images: [draft.image],
+        categorySlug: "produce",
+        subcategorySlug: produceSubFor(draft.cropName),
         status: initialListingStatus(user),
       };
       await listings.create(newListing);

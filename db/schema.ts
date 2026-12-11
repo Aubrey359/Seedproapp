@@ -197,12 +197,39 @@ const listingSchema = new Schema(
     // "pending" = waiting for admin review (seller not verified yet); "rejected" = turned down;
     // "removed" = the seller deleted it (kept so past orders still show what was bought).
     status: { type: String, enum: ["active", "pending", "rejected", "sold", "reserved", "expired", "removed"], default: "active" },
+    // What kind of product this is (see api/lib/listing-categories.ts).
+    // Listings from before categories existed are filed under "produce".
+    categorySlug: { type: String, index: true },
+    subcategorySlug: String,
+    title: String,          // optional title shown instead of "crop (variety)"
+    // Category-specific details, checked against the category's fields,
+    // e.g. { condition: "Fresh" } or { age: "8 months", grafted: "yes" }.
+    specs: { type: Schema.Types.Mixed },
+    minOrder: Number,       // smallest order, in priced units (packs)
+    subCounty: String,
+    ward: String,
+    exactLocation: String,
     removedAt: Date,
     removedReason: String, // e.g. "duplicate of #12" when removed automatically
   },
   { timestamps: true, toJSON },
 );
 export const listings = model("Listing", listingSchema);
+
+// ─── Listing categories (what can be sold, and what the Sell form asks) ───
+// One document per main category. Seeded from DEFAULT_CATEGORIES in
+// api/lib/listing-categories.ts; admins can edit them and add new ones.
+const listingCategorySchema = new Schema(
+  {
+    slug: { type: String, required: true, unique: true, index: true },
+    name: { type: String, required: true },
+    def: { type: Schema.Types.Mixed, required: true }, // the full CategoryDef
+    order: { type: Number, default: 99 },
+    active: { type: Boolean, default: true },
+  },
+  { timestamps: true, toJSON },
+);
+export const listingCategories = model("ListingCategory", listingCategorySchema);
 
 // ─── Orders ───
 const orderSchema = new Schema(

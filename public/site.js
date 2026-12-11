@@ -71,16 +71,31 @@ function freshnessBadge(l) {
 }
 
 function mapListing(l) {
-  var meta = cropMeta(l.cropName);
+  var catSlug = l.categorySlug || 'produce';
+  var meta = catSlug === 'produce' ? cropMeta(l.cropName) : { emoji: null, img: null };
+  var cat = typeof lcat === 'function' ? lcat(catSlug) : null;
   var realPhoto = (l.images && l.images.length) ? l.images[0] : null;
   return {
     id: l.id,
-    name: listingDisplayName(l.cropName, l.variety),
+    name: l.title || listingDisplayName(l.cropName, l.variety),
     crop: l.cropName,
-    emoji: meta.emoji,
+    variety: l.variety || '',
+    title: l.title || '',
+    emoji: meta.emoji || '<svg class=ic aria-hidden=true><use href=#i-' + ((cat && cat.icon) || 'sprout') + '></use></svg>',
     img: realPhoto || meta.img,
+    images: l.images || [],
     hasPhoto: !!realPhoto,
-    cat: meta.cat,
+    cat: catSlug,
+    sub: l.subcategorySlug || '',
+    specs: l.specs || {},
+    minOrder: l.minOrder || 0,
+    qty: l.quantity,
+    unitRaw: l.quantityUnit || 'kg',
+    packSize: l.packSize || 1,
+    desc: l.description || '',
+    ward: l.ward || '',
+    subCounty: l.subCounty || '',
+    exactLocation: l.exactLocation || '',
     price: l.expectedPrice,
     old: null,
     unit: priceUnitLabel(l.quantityUnit, l.packSize),
@@ -629,8 +644,10 @@ var ZAO_AVATAR_HTML = '<img src="/images/zao-avatar.jpg" alt="Zao" onerror="this
 /* ── CARD HTML ── */
 function cardHTML(p) {
   var inCart = cart.find(function(c){return c.id===p.id;});
+  var specLine = typeof cardSpecsText === 'function' ? cardSpecsText(p.cat, p.sub, p.specs) : '';
+  if (p.minOrder > 1) specLine += (specLine ? ' · ' : '') + 'Min. ' + p.minOrder;
   return '<div class="prod-card">' +
-    '<div class="prod-img">' +
+    '<div class="prod-img" onclick="openListingSheet(' + p.id + ')" style="cursor:pointer">' +
       '<span class="prod-emoji">' + p.emoji + '</span>' +
       (p.img ? '<img class="prod-photo" src="' + escChat(p.img) + '" alt="' + escChat(p.name) + '" loading="lazy" onerror="this.remove()">' : '') +
       (p.disc ? '<div class="prod-discount">' + p.disc + '</div>' : '') +
@@ -640,11 +657,12 @@ function cardHTML(p) {
       '<button class="prod-fav' + (p.fav ? ' favorited' : '') + '" data-listing-id="' + p.id + '" onclick="event.stopPropagation();toggleFavoriteBtn(this)">' + (p.fav ? '♥' : '♡') + '</button>' +
     '</div>' +
     '<div class="prod-body">' +
-      '<div class="prod-name">' + escChat(p.name) + (p.premium ? ' <span class="prod-premium-badge" title="Premium seller"><svg class=ic aria-hidden=true><use href=#i-star></use></svg></span>' : '') + '</div>' +
+      '<div class="prod-name" onclick="openListingSheet(' + p.id + ')" style="cursor:pointer">' + escChat(p.name) + (p.premium ? ' <span class="prod-premium-badge" title="Premium seller"><svg class=ic aria-hidden=true><use href=#i-star></use></svg></span>' : '') + '</div>' +
       (p.farmerId ? '<div class="prod-farmer" onclick="event.stopPropagation();showFarmerShop(' + p.farmerId + ')"><svg class=ic aria-hidden=true><use href=#i-user-round></use></svg> ' + escChat(p.farmer) + '</div>' : '') +
       (p.ok
         ? '<div class="seller-tag seller-ok" title="Checked by the Shamba Sokoni team"><svg class=ic aria-hidden=true><use href=#i-badge-check></use></svg> Verified seller</div>'
         : '<div class="seller-tag seller-new" title="Not yet checked by the Shamba Sokoni team — pay through the site, not directly">Not yet verified</div>') +
+      (specLine ? '<div class="prod-specs">' + escChat(specLine) + '</div>' : '') +
       '<div class="prod-meta"><svg class=ic aria-hidden=true><use href=#i-map-pin></use></svg> ' + escChat(p.county) +
         (BUYER_LOCATION && (p.county||'').toLowerCase() === BUYER_LOCATION.toLowerCase() ? ' <span class="near-me-tag">Near you</span>' : '') +
         ' · ' + (p.rating ? '<span class="prod-rating">★ ' + Number(p.rating).toFixed(1) + '</span>' : '<span class="prod-rating prod-rating-new">New seller</span>') + '</div>' +
@@ -666,6 +684,7 @@ function cardHTML(p) {
 
 function filtered() {
   return PRODUCTS.filter(function(p){
+    if (typeof listingMatchesShop === 'function') return listingMatchesShop(p);
     return (activeCat==='all'||p.cat===activeCat) &&
            (!searchQ||p.name.toLowerCase().includes(searchQ.toLowerCase())||p.county.toLowerCase().includes(searchQ.toLowerCase()));
   });
@@ -701,7 +720,8 @@ function addToCart(e, id) {
   e.stopPropagation();
   var p = PRODUCTS.find(function(x){return x.id===id;});
   var ex = cart.find(function(c){return c.id===id;});
-  if (ex) ex.qty++; else cart.push({id:p.id,name:p.name,emoji:p.emoji,price:p.price,unit:p.unit,qty:1});
+  var min = Math.max(1, p.minOrder || 1);
+  if (ex) ex.qty++; else cart.push({id:p.id,name:p.name,emoji:p.emoji,price:p.price,unit:p.unit,qty:min,min:min});
   saveCart(); updateCart(); renderHomeGrid(); renderShopGrid();
   showToast(p.name + ' added to cart', 'success');
 }
@@ -741,7 +761,8 @@ function toggleFavoriteBtn(btn) {
 function changeQty(id, d) {
   var item = cart.find(function(c){return c.id===id;}); if (!item) return;
   item.qty += d;
-  if (item.qty <= 0) cart = cart.filter(function(c){return c.id!==id;});
+  // Going below the seller's minimum order takes the item out of the cart.
+  if (item.qty <= 0 || item.qty < (item.min || 1)) cart = cart.filter(function(c){return c.id!==id;});
   saveCart(); updateCart(); renderHomeGrid(); renderShopGrid();
 }
 
@@ -766,9 +787,11 @@ function updateCart() {
       '<div class="cart-item-info">' +
         '<div class="cart-item-name">' + escChat(c.name) + '</div>' +
         '<div class="cart-item-price">KSh ' + (c.price*c.qty).toLocaleString() + '</div>' +
+        (c.min > 1 ? '<div class="cart-item-min">Minimum order: ' + c.min + '</div>' : '') +
         '<div class="qty-row">' +
           '<button class="qty-btn" onclick="changeQty(' + c.id + ',-1)">−</button>' +
           '<span class="qty-val">' + c.qty + '</span>' +
+          (c.unit ? '<span class="qty-unit">× ' + escChat(c.unit) + '</span>' : '') +
           '<button class="qty-btn" onclick="changeQty(' + c.id + ',1)">+</button>' +
           '<button class="cart-rm" onclick="removeItem(' + c.id + ')">Remove</button>' +
         '</div>' +
@@ -3312,7 +3335,7 @@ function updateSellUnitLabels() {
   var pu = document.getElementById('fPackUnit');
   if (pu) pu.textContent = unitName(unit, pack);
 }
-document.addEventListener('input', function(e){ if (e.target && e.target.id === 'fPack') updateSellUnitLabels(); });
+
 
 
 /* ── Location: "Use my location" ──

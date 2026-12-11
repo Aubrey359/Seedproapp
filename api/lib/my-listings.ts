@@ -15,13 +15,23 @@ function sameListing(a: any, b: any): boolean {
     (norm(a.quantityUnit) || "kg") === (norm(b.quantityUnit) || "kg") &&
     (Number(a.packSize) || 1) === (Number(b.packSize) || 1) &&
     Number(a.expectedPrice) === Number(b.expectedPrice) &&
-    norm(a.location) === norm(b.location)
+    norm(a.location) === norm(b.location) &&
+    (norm(a.categorySlug) || "produce") === (norm(b.categorySlug) || "produce") &&
+    specsKey(a.specs) === specsKey(b.specs)
   );
+}
+// Same details in any key order; listings from before details existed
+// have none, and match each other.
+function specsKey(specs: unknown): string {
+  if (!specs || typeof specs !== "object") return "";
+  const o = specs as Record<string, unknown>;
+  return Object.keys(o).filter((k) => o[k] != null && o[k] !== "").sort().map((k) => `${k}=${norm(o[k])}`).join("|");
 }
 
 // Before creating a listing: is the same one already for sale?
 export async function findExistingDuplicate(farmerId: number, l: {
   cropName: string; variety?: string | null; quantity: number; quantityUnit?: string; packSize?: number; expectedPrice: number; location: string;
+  categorySlug?: string; specs?: Record<string, unknown>;
 }): Promise<any | null> {
   const rows: any[] = await listings
     .find({ farmerId, cropName: l.cropName, expectedPrice: l.expectedPrice, quantity: l.quantity, status: { $in: FOR_SALE } })

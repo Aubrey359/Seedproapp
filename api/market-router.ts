@@ -12,6 +12,8 @@ import { payoutState, openDisputeOrderIds, maybeAutoVerifyFarmer } from "./lib/p
 import { checkRateLimit } from "./lib/rate-limit";
 import { isSafeImageDataUrl } from "./lib/avatar";
 import { findExistingDuplicate, removeDuplicateListings, sellerSetStatus, sellerRemoveListing } from "./lib/my-listings";
+import { UNITS, validateListingInput, ListingInputError, produceSubFor, unitPlural } from "./lib/listing-categories";
+import { getCategories, getCategory } from "./lib/categories-store";
 
 // Per-user limits so one account can't flood the marketplace.
 // Every listing needs one real photo of the produce (a small JPEG/PNG/WebP
@@ -20,8 +22,57 @@ const listingPhotos = z
   .array(
     z.string().refine((s) => isSafeImageDataUrl(s), { message: "Photo must be a JPG, PNG or WebP under ~300 KB" }),
   )
-  .min(1, { message: "Please add a photo of your produce" })
-  .max(1);
+  .min(1, { message: "Please add a photo of what you're selling" })
+  .max(6, { message: "You can add up to 6 photos" });
+
+// The category-specific parts of a listing, shared by create and edit.
+const categoryFields = {
+  categorySlug: z.string().trim().max(40).optional(),
+  subcategorySlug: z.string().trim().max(40).optional(),
+  title: z.string().trim().max(80).optional(),
+  specs: z.record(z.string().max(40), z.union([z.string().max(500), z.number()])).optional(),
+  minOrder: z.number().int().min(1).max(1_000_000).nullable().optional(),
+  subCounty: z.string().trim().max(60).optional(),
+  ward: z.string().trim().max(60).optional(),
+  exactLocation: z.string().trim().max(120).optional(),
+};
+
+// Checks the category, unit and specs against the category's record and
+// returns the cleaned fields to store. Old clients that send no category
+// are treated as farm produce, as before.
+async function categoryPartsFor(input: {
+  categorySlug?: string; subcategorySlug?: string; cropName: string; quantityUnit: string; packSize?: number;
+  minOrder?: number | null; specs?: Record<string, unknown>; variety?: string | null;
+}) {
+  if (!input.categorySlug) {
+    return {
+      categorySlug: "produce", subcategorySlug: produceSubFor(input.cropName), specs: {},
+      quantityUnit: input.quantityUnit, packSize: input.packSize ?? 1, minOrder: null as number | null, variety: input.variety || undefined,
+    };
+  }
+  const cat = await getCategory(input.categorySlug);
+  if (!cat || cat.active === false) throw new TRPCError({ code: "BAD_REQUEST", message: "Please choose what you're selling from the list." });
+  try {
+    const v = validateListingInput(cat, input);
+    return { categorySlug: cat.slug, ...v, variety: cat.variety ? (input.variety || undefined) : undefined };
+  } catch (e) {
+    if (e instanceof ListingInputError) throw new TRPCError({ code: "BAD_REQUEST", message: e.message });
+    throw e;
+  }
+}
+
+function escapeRegex(s: string) {
+  return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").slice(0, 60);
+}
+
+function checkMinOrder(listing: any, quantity: number) {
+  const min = Number(listing.minOrder) || 1;
+  if (quantity < min) {
+    const what = listing.title || listing.cropName;
+    const unit = (listing.packSize ?? 1) > 1 ? `packs of ${listing.packSize}` : unitPlural(listing.quantityUnit || "kg", min);
+    throw new TRPCError({ code: "BAD_REQUEST", message: `The minimum order for ${what} is ${min} ${unit}.` });
+  }
+}
 
 // Phone notification to the farmer when someone orders their produce.
 function limit(key: string, max: number, windowMs: number, what: string) {
@@ -51,6 +102,14 @@ function withFarmer(r: any, f: any, extra: "card" | "detail") {
     description: r.description ?? null,
     images: r.images ?? [],
     status: r.status,
+    categorySlug: r.categorySlug || "produce",
+    subcategorySlug: r.subcategorySlug || null,
+    title: r.title || null,
+    specs: r.specs || {},
+    minOrder: r.minOrder || null,
+    subCounty: r.subCounty || null,
+    ward: r.ward || null,
+    exactLocation: r.exactLocation || null,
     createdAt: r.createdAt,
     updatedAt: r.updatedAt,
     farmerName: f?.name ?? null,
@@ -67,6 +126,10 @@ function withFarmer(r: any, f: any, extra: "card" | "detail") {
 }
 
 export const marketRouter = createRouter({
+  // What can be sold: categories (with their fields and units) for the
+  // Sell form, Shop filters and product cards.
+  categories: publicQuery.query(async () => ({ categories: await getCategories(), units: UNITS })),
+
   // ─── Listings ───
   list: publicQuery
     .input(
@@ -75,6 +138,7 @@ export const marketRouter = createRouter({
           cropType: z.string().optional(),
           location: z.string().optional(),
           category: z.string().optional(),
+          subcategory: z.string().optional(),
           search: z.string().optional(),
         })
         .optional(),
@@ -82,12 +146,14 @@ export const marketRouter = createRouter({
     .query(async ({ ctx, input }) => {
       const filter: any = { status: "active" };
       if (input?.cropType && input.cropType !== "all") filter.cropName = input.cropType;
-      if (input?.location) filter.location = { $regex: input.location, $options: "i" };
+      if (input?.location) filter.location = { $regex: escapeRegex(input.location), $options: "i" };
+      if (input?.category && input.category !== "all") {
+        filter.categorySlug = input.category === "produce" ? { $in: ["produce", null] } : input.category;
+      }
+      if (input?.subcategory) filter.subcategorySlug = input.subcategory;
       if (input?.search) {
-        filter.$or = [
-          { cropName: { $regex: input.search, $options: "i" } },
-          { location: { $regex: input.search, $options: "i" } },
-        ];
+        const q = { $regex: escapeRegex(input.search), $options: "i" };
+        filter.$or = [{ cropName: q }, { variety: q }, { title: q }, { location: q }, { description: q }];
       }
 
       const rows = await listings.find(filter).sort({ createdAt: -1 }).lean();
@@ -207,19 +273,20 @@ export const marketRouter = createRouter({
         packSize: z.number().int().min(1).max(1000).default(1),
         variety: z.string().trim().max(40).optional(),
         location: z.string().min(1),
-        ward: z.string().optional(),
         harvestDate: z.string().optional(),
         expectedPrice: z.number().positive(),
         currency: z.string().default(CURRENCY),
         description: z.string().optional(),
         images: listingPhotos,
         acceptSellerTerms: z.boolean().optional(),
+        ...categoryFields,
       }),
     )
     .mutation(async ({ ctx, input }) => {
       limit(`listing:${ctx.user.id}`, 10, 60 * 60 * 1000, "listings");
       await requireSellerTerms(ctx.user, input.acceptSellerTerms);
-      const dup = await findExistingDuplicate(ctx.user.id, input);
+      const parts = await categoryPartsFor(input);
+      const dup = await findExistingDuplicate(ctx.user.id, { ...input, ...parts });
       if (dup) return { id: dup.id, status: dup.status, duplicate: true };
       const crop: any = await crops.findOne({ name: input.cropName }).lean();
       const cropId = crop?.id ?? 1;
@@ -230,10 +297,18 @@ export const marketRouter = createRouter({
         farmerId: ctx.user.id,
         cropId,
         cropName: input.cropName,
-        variety: input.variety || undefined,
+        variety: parts.variety,
         quantity: input.quantity,
-        quantityUnit: input.quantityUnit,
-        packSize: input.packSize,
+        quantityUnit: parts.quantityUnit,
+        packSize: parts.packSize,
+        categorySlug: parts.categorySlug,
+        subcategorySlug: parts.subcategorySlug,
+        specs: parts.specs,
+        minOrder: parts.minOrder ?? undefined,
+        title: input.title || undefined,
+        subCounty: input.subCounty || undefined,
+        ward: input.ward || undefined,
+        exactLocation: input.exactLocation || undefined,
         location: input.location,
         harvestDate: input.harvestDate ? new Date(input.harvestDate) : null,
         expectedPrice: input.expectedPrice,
@@ -272,6 +347,7 @@ export const marketRouter = createRouter({
       for (const item of input.items) {
         const listing: any = await listings.findOne({ id: item.listingId, status: "active" }).lean();
         if (!listing) continue; // stale cart entry (listing sold/removed) — skip, don't fail the whole checkout
+        checkMinOrder(listing, item.quantity);
 
         const id = await nextSeq("orders");
         await orders.create({
@@ -298,19 +374,19 @@ export const marketRouter = createRouter({
   createPublic: authedQuery
     .input(
       z.object({
-        cropName: z.string().min(1),
-        quantity: z.number().positive(),
+        cropName: z.string().trim().min(1).max(60),
+        quantity: z.number().positive().max(100_000_000),
         quantityUnit: z.string().trim().min(1).max(20).default("kg"),
         packSize: z.number().int().min(1).max(1000).default(1),
         variety: z.string().trim().max(40).optional(),
-        location: z.string().min(1),
-        ward: z.string().optional(),
-        expectedPrice: z.number().positive(),
-        description: z.string().optional(),
+        location: z.string().trim().min(1).max(80),
+        expectedPrice: z.number().positive().max(100_000_000),
+        description: z.string().max(2000).optional(),
         farmerName: z.string().min(1),
         farmerPhone: z.string().min(9),
         images: listingPhotos,
         acceptSellerTerms: z.boolean().optional(),
+        ...categoryFields,
       }),
     )
     .mutation(async ({ ctx, input }) => {
@@ -330,8 +406,9 @@ export const marketRouter = createRouter({
       if (!farmer.name && input.farmerName.trim()) updates.name = input.farmerName.trim();
       if (farmer.userType !== "farmer") updates.userType = "farmer";
       if (Object.keys(updates).length) await users.updateOne({ id: farmer.id }, { $set: updates });
+      const parts = await categoryPartsFor(input);
       // Already have this exact listing for sale? Don't post it again.
-      const dup = await findExistingDuplicate(farmer.id, input);
+      const dup = await findExistingDuplicate(farmer.id, { ...input, ...parts });
       if (dup) return { id: dup.id, status: dup.status, duplicate: true };
       const crop: any = await crops.findOne({ name: input.cropName }).lean();
       const id = await nextSeq("listings");
@@ -339,12 +416,20 @@ export const marketRouter = createRouter({
       const newListing = {
         id,
         farmerId: farmer.id,
-        cropId: crop?.id ?? 1,
+        cropId: crop?.id ?? (parts.categorySlug === "produce" ? 1 : 0),
         cropName: input.cropName,
-        variety: input.variety || undefined,
+        variety: parts.variety,
         quantity: input.quantity,
-        quantityUnit: input.quantityUnit,
-        packSize: input.packSize,
+        quantityUnit: parts.quantityUnit,
+        packSize: parts.packSize,
+        categorySlug: parts.categorySlug,
+        subcategorySlug: parts.subcategorySlug,
+        specs: parts.specs,
+        minOrder: parts.minOrder ?? undefined,
+        title: input.title || undefined,
+        subCounty: input.subCounty || undefined,
+        ward: input.ward || undefined,
+        exactLocation: input.exactLocation || undefined,
         location: input.location,
         expectedPrice: input.expectedPrice,
         currency: CURRENCY,
@@ -411,14 +496,16 @@ export const marketRouter = createRouter({
     .input(
       z.object({
         id: z.number(),
-        quantity: z.number().positive().optional(),
+        cropName: z.string().trim().min(1).max(60).optional(),
+        quantity: z.number().positive().max(100_000_000).optional(),
         quantityUnit: z.string().trim().min(1).max(20).optional(),
         packSize: z.number().int().min(1).max(1000).optional(),
         variety: z.string().trim().max(40).nullable().optional(),
-        expectedPrice: z.number().positive().optional(),
+        expectedPrice: z.number().positive().max(100_000_000).optional(),
         location: z.string().trim().min(1).max(80).optional(),
-        description: z.string().max(1000).nullable().optional(),
+        description: z.string().max(2000).nullable().optional(),
         images: listingPhotos.optional(),
+        ...categoryFields,
       }),
     )
     .mutation(async ({ ctx, input }) => {
@@ -431,6 +518,33 @@ export const marketRouter = createRouter({
       const { id, ...fields } = input;
       const set: Record<string, unknown> = {};
       for (const [k, v] of Object.entries(fields)) if (v !== undefined) set[k] = v === "" ? null : v;
+      // A change to the category, unit or details is checked against the
+      // category, merged with what the listing already has.
+      const touchesCategory = ["categorySlug", "subcategorySlug", "specs", "quantityUnit", "packSize", "minOrder", "variety"]
+        .some((k) => (input as any)[k] !== undefined);
+      if (touchesCategory && (input.categorySlug || l.categorySlug)) {
+        const parts = await categoryPartsFor({
+          categorySlug: input.categorySlug ?? l.categorySlug ?? "produce",
+          subcategorySlug: input.subcategorySlug ?? l.subcategorySlug ?? produceSubFor(l.cropName),
+          cropName: input.cropName ?? l.cropName,
+          quantityUnit: input.quantityUnit ?? l.quantityUnit ?? "kg",
+          packSize: input.packSize ?? l.packSize ?? 1,
+          minOrder: input.minOrder !== undefined ? input.minOrder : l.minOrder,
+          // Only the quick edit (price/amount/photo) leaves specs out: keep the
+          // stored ones, without re-checking fields added to the category since.
+          specs: input.specs ?? l.specs ?? {},
+          variety: input.variety !== undefined ? input.variety : l.variety,
+        }).catch((e) => {
+          if (input.specs === undefined && e instanceof TRPCError && /fill in|choose a valid/.test(e.message)) return null;
+          throw e;
+        });
+        if (parts) {
+          Object.assign(set, {
+            categorySlug: parts.categorySlug, subcategorySlug: parts.subcategorySlug, specs: parts.specs,
+            quantityUnit: parts.quantityUnit, packSize: parts.packSize, minOrder: parts.minOrder, variety: parts.variety ?? null,
+          });
+        }
+      }
       if (Object.keys(set).length) await listings.updateOne({ id, farmerId: ctx.user.id }, { $set: set });
       await removeDuplicateListings(ctx.user.id); // an edit can make two listings the same
       return { ok: true };
@@ -458,7 +572,7 @@ export const marketRouter = createRouter({
       z.object({
         listingId: z.number(),
         quantity: z.number().positive(),
-        price: z.number().positive(),
+        price: z.number().positive().optional(), // ignored: the listing's price is used
         deliveryMethod: z.enum(["pickup", "delivery"]).default("pickup"),
         notes: z.string().optional(),
       }),
@@ -467,7 +581,9 @@ export const marketRouter = createRouter({
       limit(`order:${ctx.user.id}`, 20, 60 * 60 * 1000, "orders");
       const listing: any = await listings.findOne({ id: input.listingId, status: "active" }).lean();
       if (!listing) throw new Error("This listing isn't available");
+      checkMinOrder(listing, input.quantity);
 
+      // The price always comes from the listing, never from the browser.
       const id = await nextSeq("orders");
       await orders.create({
         id,
@@ -475,8 +591,8 @@ export const marketRouter = createRouter({
         buyerId: ctx.user.id,
         farmerId: listing.farmerId,
         quantity: input.quantity,
-        price: input.price,
-        totalAmount: input.quantity * input.price,
+        price: listing.expectedPrice,
+        totalAmount: input.quantity * listing.expectedPrice,
         deliveryMethod: input.deliveryMethod,
         notes: input.notes ?? null,
         status: "pending",

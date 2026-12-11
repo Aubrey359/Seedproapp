@@ -1,5 +1,6 @@
 // MongoDB connection + first-run seed.
 import { env } from "./env";
+import { seedListingCategories, backfillListingCategories } from "./categories-store";
 import {
   mongoose,
   crops,
@@ -42,6 +43,8 @@ export function connectDb(): Promise<unknown> {
       await removeDemoData();
       await seedCropGuides();
       await seedAnnouncements();
+      await seedListingCategories().catch((e) => console.error("category seed error:", e));
+      await backfillListingCategories().catch((e) => console.error("category backfill error:", e));
       return mongoose.connection;
     })
     .catch((err: Error) => {
