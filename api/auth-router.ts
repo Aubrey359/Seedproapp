@@ -17,6 +17,7 @@ import { hasAcceptedSellerTerms } from "./lib/seller-terms";
 import { reverseGeocode, insideKenya } from "./lib/kenya-location";
 import { checkRateLimit } from "./lib/rate-limit";
 import { isSafeImageDataUrl } from "./lib/avatar";
+import { claimStaffInvites, membershipsOf } from "./lib/business";
 
 const OTP_TTL_MS = 5 * 60 * 1000;
 // Matches the resend countdown shown in the sign-in UI — keep these in sync.
@@ -53,6 +54,13 @@ export const authRouter = createRouter({
     return { ...u, isAdmin, sellerTermsAccepted: hasAcceptedSellerTerms(u) };
   }),
 
+  // The businesses this account owns or works for (for the Sell form and
+  // menus); the Business page loads the full details with business.mine.
+  myBusinesses: authedQuery.query(async ({ ctx }) => {
+    const mems = await membershipsOf(ctx.user.id);
+    return mems.map((m) => ({ id: m.business.id, name: m.business.name, role: m.role, branchId: m.branchId }));
+  }),
+
   // Which ways of receiving a login code actually work on this server, so the
   // sign-in screen only offers WhatsApp once a real provider is connected.
   // googleClientId is public by design (Google's button needs it in the page).
@@ -81,6 +89,7 @@ export const authRouter = createRouter({
       if (!user && profile.email && profile.emailVerified) {
         user = await users.findOne({ email: profile.email }).lean();
       }
+      const isNew = !user;
       if (!user) {
         const id = await nextSeq("users");
         const created = await users.create({
@@ -101,9 +110,18 @@ export const authRouter = createRouter({
         if (Object.keys(updates).length) await users.updateOne({ id: user.id }, { $set: updates });
       }
 
+      // Invited as staff of a business with this email? Join it now.
+      const joined = await claimStaffInvites({ id: user.id, email: user.email ?? (profile.emailVerified ? profile.email : null), name: user.name ?? profile.name })
+        .catch(() => 0);
+
       const token = await signSessionToken({ unionId: user.unionId, clientId: "shamba-web" });
       setSessionCookie(ctx, token, Session.maxAgeMs / 1000);
-      return { id: user.id, name: user.name ?? profile.name ?? null, email: user.email ?? profile.email ?? null };
+      return {
+        id: user.id, name: user.name ?? profile.name ?? null, email: user.email ?? profile.email ?? null,
+        isNew, joinedBusinesses: joined,
+        // New accounts pick Farmer / Buyer / Business next.
+        needsAccountType: isNew && !joined,
+      };
     }),
 
   requestOtp: publicQuery
@@ -250,6 +268,18 @@ export const authRouter = createRouter({
   // their account, then used to prefill new plantings.
   // The language the site is shown in (English or Kiswahili), chosen at
   // sign-in or on My Account, so it follows the user to every device.
+  // Chosen after the first sign-in: Farmer, Buyer or Business. Business
+  // accounts then fill in their business profile (business.saveProfile).
+  setUserType: authedQuery
+    .input(z.object({ userType: z.enum(["farmer", "buyer", "business"]) }))
+    .mutation(async ({ ctx, input }) => {
+      // A business account stays one while it has a business profile.
+      const own = (await membershipsOf(ctx.user.id)).some((m) => m.role === "owner");
+      const userType = own ? "business" : input.userType === "business" ? (ctx.user.userType || "farmer") : input.userType;
+      await users.updateOne({ id: ctx.user.id }, { $set: { userType, userTypeChosenAt: new Date() } });
+      return { userType, needsBusinessProfile: input.userType === "business" && !own };
+    }),
+
   setLanguage: authedQuery
     .input(z.object({ lang: z.enum(["en", "sw"]) }))
     .mutation(async ({ ctx, input }) => {

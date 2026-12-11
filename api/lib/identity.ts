@@ -4,7 +4,7 @@
 import { users, nextSeq } from "@db/schema";
 
 export async function findOrCreateFarmerByPhone(phone: string, name?: string, userType?: string): Promise<any> {
-  const type = userType && ["farmer", "buyer", "aggregator"].includes(userType) ? userType : undefined;
+  const type = userType && ["farmer", "buyer", "aggregator", "business"].includes(userType) ? userType : undefined;
   // Oldest account first: a number can also be saved on a Google account
   // (as its WhatsApp contact), and that must never redirect the original
   // phone-based account's future listings or bot messages elsewhere.

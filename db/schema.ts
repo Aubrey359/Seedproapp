@@ -65,7 +65,10 @@ const userSchema = new Schema(
     avatarImage: { type: String, select: false },
     avatarRemoved: Boolean, // they removed their photo: don't re-add Google's at next sign-in
     role: { type: String, enum: ["user", "admin"], default: "user" },
-    userType: { type: String, enum: ["farmer", "buyer", "aggregator"], default: "farmer" },
+    // "business" = an agrovet, shop or co-op with a business profile (see businesses).
+    userType: { type: String, enum: ["farmer", "buyer", "aggregator", "business"], default: "farmer" },
+    // Set once they pick Farmer / Buyer / Business after their first sign-in.
+    userTypeChosenAt: Date,
     phone: String,
     location: String,
     ward: String,
@@ -216,6 +219,11 @@ const listingSchema = new Schema(
     exactLocation: String,
     removedAt: Date,
     removedReason: String, // e.g. "duplicate of #12" when removed automatically
+    // Business listings: farmerId is the business owner; these say which
+    // business and branch it belongs to and which staff member posted it.
+    businessId: { type: Number, index: true },
+    branchId: Number,
+    createdBy: Number,
   },
   { timestamps: true, toJSON },
 );
@@ -266,6 +274,67 @@ const orderSchema = new Schema(
   { timestamps: true, toJSON },
 );
 export const orders = model("Order", orderSchema);
+
+// ─── Business accounts (agrovets, shops, co-ops…) ───
+// One business per owner account. The profile is printed at the top of
+// every receipt and invoice and shown on the business's shop page.
+const businessSchema = new Schema(
+  {
+    id: { type: Number, unique: true, index: true },
+    ownerId: { type: Number, required: true, unique: true, index: true },
+    name: { type: String, required: true },
+    bizType: { type: String, enum: ["agrovet", "shop", "coop", "processor", "transport", "other"], default: "agrovet" },
+    kraPin: String,
+    vatRegistered: { type: Boolean, default: false },
+    phone: String,
+    email: String,
+    address: String,
+    county: String,
+    town: String,
+    logo: String,            // small image data URL
+    receiptFooter: String,   // e.g. "Goods once sold are not returnable"
+  },
+  { timestamps: true, toJSON },
+);
+export const businesses = model("Business", businessSchema);
+
+// Branches (outlets) of a business.
+const branchSchema = new Schema(
+  {
+    id: { type: Number, unique: true, index: true },
+    businessId: { type: Number, required: true, index: true },
+    name: { type: String, required: true },
+    county: String,
+    town: String,
+    address: String,
+    phone: String,
+    isMain: { type: Boolean, default: false },
+    active: { type: Boolean, default: true },
+  },
+  { timestamps: true, toJSON },
+);
+export const branches = model("Branch", branchSchema);
+
+// Staff invited by the owner, by Google email. userId is filled in when
+// the invited person signs in with that email.
+const businessStaffSchema = new Schema(
+  {
+    id: { type: Number, unique: true, index: true },
+    businessId: { type: Number, required: true, index: true },
+    email: { type: String, required: true, lowercase: true, trim: true },
+    userId: { type: Number, index: true },
+    name: String,
+    role: { type: String, enum: ["manager", "sales", "stock"], required: true },
+    branchId: Number,        // empty = all branches
+    status: { type: String, enum: ["invited", "active"], default: "invited" },
+    invitedBy: Number,
+    joinedAt: Date,
+  },
+  { timestamps: true, toJSON },
+);
+businessStaffSchema.index({ businessId: 1, email: 1 }, { unique: true });
+businessStaffSchema.index({ email: 1, status: 1 });
+export const businessStaff = model("BusinessStaff", businessStaffSchema);
 
 // ─── Market Prices ───
 const marketPriceSchema = new Schema(
@@ -676,7 +745,8 @@ export interface User {
   email?: string | null;
   avatar?: string | null;
   role: "user" | "admin";
-  userType: "farmer" | "buyer" | "aggregator";
+  userType: "farmer" | "buyer" | "aggregator" | "business";
+  userTypeChosenAt?: Date | null;
   phone?: string | null;
   location?: string | null;
   ward?: string | null;
@@ -703,7 +773,7 @@ export interface InsertUser {
   name?: string | null;
   avatar?: string | null;
   role?: "user" | "admin";
-  userType?: "farmer" | "buyer" | "aggregator";
+  userType?: "farmer" | "buyer" | "aggregator" | "business";
   lastSignInAt?: Date;
 }
 

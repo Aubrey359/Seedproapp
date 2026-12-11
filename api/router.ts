@@ -12,6 +12,7 @@ import { announcementsRouter } from "./announcements-router";
 import { farmerPostsRouter } from "./farmer-posts-router";
 import { verificationRouter } from "./verification-router";
 import { pushRouter } from "./push-router";
+import { businessRouter } from "./business-router";
 import { createRouter, publicQuery } from "./middleware";
 
 export const appRouter = createRouter({
@@ -30,6 +31,7 @@ export const appRouter = createRouter({
   farmerPosts:   farmerPostsRouter,
   verification:  verificationRouter,
   push:          pushRouter,
+  business:      businessRouter,
 });
 
 export type AppRouter = typeof appRouter;

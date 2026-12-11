@@ -618,8 +618,9 @@ function submitFarmerPost() {
    they currently have listed) ── */
 function renderFarmerShopHeader(f) {
   var avatarEl = document.getElementById('fsAvatar');
-  if (avatarEl) avatarEl.innerHTML = f.avatar
-    ? '<img class="farmer-photo" src="' + escChat(f.avatar) + '" alt="" loading="lazy" onerror="this.remove()">'
+  var photo = (f.business && f.business.logo) || f.avatar;
+  if (avatarEl) avatarEl.innerHTML = photo
+    ? '<img class="farmer-photo" src="' + escChat(photo) + '" alt="" loading="lazy" onerror="this.remove()">'
     : '<span class="fa-emoji"><svg class=ic aria-hidden=true><use href=#i-user-round></use></svg></span>';
 
   var nameEl = document.getElementById('fsName');
@@ -648,6 +649,8 @@ function renderFarmerShopHeader(f) {
     waBtn.style.display = '';
     waBtn.onclick = function() { contactFarmer(f.phone, f.name || 'this farmer'); };
   }
+  var bizEl = document.getElementById('fsBusiness');
+  if (bizEl) bizEl.innerHTML = (f.business && typeof businessShopHTML === 'function') ? businessShopHTML(f.business) : '';
 }
 
 function renderFarmerShop(farmerId) {
@@ -1369,14 +1372,22 @@ function handleGoogleCredential(response) {
   .then(function(data) {
     if (data.error) throw new Error(trpcErrorMessage(data.error) || 'Google sign-in failed');
     closeAuth();
+    var res = (data.result && data.result.data && data.result.data.json) || {};
     checkAuthState().then(function() {
-      // After sign-in: ask for a WhatsApp number if missing, then (once per
-      // account) whether we may use their location to fill in their county.
-      if (CURRENT_USER && !CURRENT_USER.phone) openWhatsappPrompt();
-      else if (!maybeAskLocation()) showToast('Welcome to Shamba Sokoni!', 'success');
+      // A new account first picks Farmer / Buyer / Business (business.js).
+      if (res.needsAccountType && typeof openAccountTypePicker === 'function') { openAccountTypePicker(); return; }
+      if (res.joinedBusinesses) showToast('You\'ve joined a business on Shamba Sokoni. Open it from My Account.', 'success');
+      afterSignInPrompts();
     });
   })
   .catch(function(err) { showToast((err.message || 'Google sign-in failed'), 'error'); });
+}
+
+// After sign-in: ask for a WhatsApp number if missing, then (once per
+// account) whether we may use their location to fill in their county.
+function afterSignInPrompts() {
+  if (CURRENT_USER && !CURRENT_USER.phone) openWhatsappPrompt();
+  else if (!maybeAskLocation()) showToast('Welcome to Shamba Sokoni!', 'success');
 }
 
 function closeAuth() {
@@ -1508,6 +1519,8 @@ function refreshActivePageForAuth() {
   if (farmPage && farmPage.classList.contains('active') && typeof renderFarmPage === 'function') renderFarmPage();
   var accountPage = document.getElementById('page-account');
   if (accountPage && accountPage.classList.contains('active') && typeof renderAccountPage === 'function') renderAccountPage();
+  var bizPage = document.getElementById('page-business');
+  if (bizPage && bizPage.classList.contains('active') && typeof renderBusinessPage === 'function') { BIZ.data = null; renderBusinessPage(); }
   var farmersPage = document.getElementById('page-farmers');
   if (farmersPage && farmersPage.classList.contains('active') && typeof initFarmerFeed === 'function') initFarmerFeed();
 }
@@ -1671,8 +1684,9 @@ function orderCardHTML(o) {
   var dateStr = o.createdAt ? new Date(o.createdAt).toLocaleDateString('en-KE', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
   var counterpartyLabel = o.role === 'farmer' ? 'Buyer' : 'Farmer';
   var roleTag = o.role === 'farmer'
-    ? '<span class="order-role-tag seller">You\'re selling</span>'
+    ? '<span class="order-role-tag seller">' + (o.forBusiness ? escChat(o.businessName || 'Business') + ' sale' : 'You\'re selling') + '</span>'
     : '<span class="order-role-tag buyer">You\'re buying</span>';
+  if (o.role !== 'farmer' && o.businessName) counterpartyLabel = 'Seller';
   var actionBtn = (o.role === 'farmer' && ORDER_NEXT_STATUS[o.status])
     ? '<button class="order-action-btn" onclick="advanceOrderStatus(' + o.id + ',\'' + ORDER_NEXT_STATUS[o.status] + '\')">' + ORDER_NEXT_LABEL[o.status] + '</button>'
     : '';
@@ -1724,7 +1738,9 @@ function orderCardHTML(o) {
     '</div>' +
     (holdLine ? '<div class="order-hold-line"><svg class=ic aria-hidden=true><use href=#i-shield-check></use></svg> ' + holdLine + '</div>' : '') +
     (buyerBtns ? '<div class="order-buyer-btns">' + buyerBtns + '</div>' : '') +
-    (rateBtn ? '<div class="order-rate-row">' + rateBtn + '</div>' : '') +
+    '<div class="order-rate-row">' + rateBtn +
+      (o.status !== 'cancelled' ? '<button class="order-receipt-btn" onclick="openReceipt(' + o.id + ')"><svg class=ic aria-hidden=true><use href=#i-receipt></use></svg> ' + (o.paid ? 'Receipt' : 'Invoice') + '</button>' : '') +
+    '</div>' +
   '</div>';
 }
 
@@ -1997,6 +2013,7 @@ function renderAccountPage() {
   if (waEl && document.activeElement !== waEl) waEl.value = CURRENT_USER.phone || '';
   if (locEl) locEl.textContent = CURRENT_USER.location ? CURRENT_USER.location + (CURRENT_USER.ward ? ', ' + CURRENT_USER.ward : '') : '—';
   loadMyListingsCard();
+  if (typeof renderBusinessAccountCard === 'function') renderBusinessAccountCard();
   renderPushCard();
   renderVerificationCard();
   var adminLink = document.getElementById('acctAdminLink');
@@ -2943,6 +2960,7 @@ function prefillSellForm() {
   // Seller Terms checkbox: only shown until the seller has agreed to the current version.
   var termsRow = document.getElementById('sellTermsRow');
   if (termsRow) termsRow.style.display = (CURRENT_USER && CURRENT_USER.sellerTermsAccepted) ? 'none' : '';
+  if (typeof prefillSellBusiness === 'function') prefillSellBusiness();
   if (!CURRENT_USER) return;
   var n = document.getElementById('fName'), p = document.getElementById('fPhone');
   if (n && !n.value && CURRENT_USER.name) n.value = CURRENT_USER.name;

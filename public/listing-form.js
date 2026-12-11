@@ -503,6 +503,12 @@ function submitListing() {
     payload.farmerName = name;
     payload.farmerPhone = phone;
     payload.acceptSellerTerms = needTerms ? true : undefined;
+    // Posting for a business (business.js): which one, and which branch.
+    if (typeof sellBusinessPayload === 'function') {
+      var biz = sellBusinessPayload();
+      if (biz.businessId) payload.businessId = biz.businessId;
+      if (biz.branchId) payload.branchId = biz.branchId;
+    }
   }
   var btn = $('sellSubmitBtn');
   var idleText = btn.innerHTML;

@@ -14,6 +14,8 @@ import { isSafeImageDataUrl } from "./lib/avatar";
 import { findExistingDuplicate, removeDuplicateListings, sellerSetStatus, sellerRemoveListing } from "./lib/my-listings";
 import { UNITS, validateListingInput, ListingInputError, produceSubFor, unitPlural } from "./lib/listing-categories";
 import { getCategories, getCategory } from "./lib/categories-store";
+import { sellerIdsFor, businessesByOwner, membershipIn, can, branchesOf, publicBusiness } from "./lib/business";
+import { businesses, branches } from "@db/schema";
 
 // Per-user limits so one account can't flood the marketplace.
 // Every listing needs one real photo of the produce (a small JPEG/PNG/WebP
@@ -85,7 +87,7 @@ function limit(key: string, max: number, windowMs: number, what: string) {
 // confirmed enough real deliveries (see lib/payouts.ts).
 
 // Attach farmer info to a listing row (replaces the old SQL leftJoin on users).
-function withFarmer(r: any, f: any, extra: "card" | "detail") {
+function withFarmer(r: any, f: any, extra: "card" | "detail", biz?: any) {
   const base = {
     id: r.id,
     farmerId: r.farmerId,
@@ -112,7 +114,11 @@ function withFarmer(r: any, f: any, extra: "card" | "detail") {
     exactLocation: r.exactLocation || null,
     createdAt: r.createdAt,
     updatedAt: r.updatedAt,
-    farmerName: f?.name ?? null,
+    // A business sells under its business name.
+    farmerName: biz?.name ?? f?.name ?? null,
+    businessId: biz?.id ?? null,
+    businessName: biz?.name ?? null,
+    businessType: biz?.bizType ?? null,
     farmerRating: f?.rating ?? null,
     farmerVerified: f?.verified ?? null,
     farmerPremium: f?.premium ?? null,
@@ -123,6 +129,43 @@ function withFarmer(r: any, f: any, extra: "card" | "detail") {
   return extra === "card"
     ? { ...base, farmerAvatar: f?.avatar ?? null, farmerPhone: f?.phone ?? null }
     : { ...base, farmerPhone: f?.phone ?? null };
+}
+
+// Who a new listing is filed under. A business owner's listings belong to
+// their business; staff with the stock role post for the business they
+// pick (the owner's account is the seller). Staff tied to one branch
+// always post to that branch.
+async function listingSellerFor(user: any, businessId?: number, branchId?: number) {
+  let business: any = null;
+  let seller: any = user;
+  let staffBranch: number | null = null;
+  if (businessId != null) {
+    const m = await membershipIn(user.id, businessId);
+    if (!m || !can(m.role, "listings")) {
+      throw new TRPCError({ code: "FORBIDDEN", message: "You can't post listings for that business. Ask the owner to give you the Stock or Manager role." });
+    }
+    business = m.business;
+    staffBranch = m.branchId;
+    if (m.role !== "owner") seller = await users.findOne({ id: business.ownerId }).lean();
+    if (!seller) throw new TRPCError({ code: "NOT_FOUND", message: "Business not found" });
+  } else {
+    business = await businesses.findOne({ ownerId: user.id }).lean();
+  }
+  if (!business) return { seller, business: null, branchId: null as number | null };
+  const rows = await branchesOf(business.id);
+  const wanted = staffBranch ?? branchId ?? null;
+  const branch = (wanted != null ? rows.find((b: any) => b.id === wanted) : null) || rows.find((b: any) => b.isMain) || rows[0] || null;
+  if (wanted != null && (!branch || branch.id !== wanted)) {
+    throw new TRPCError({ code: "BAD_REQUEST", message: "That branch doesn't exist" });
+  }
+  return { seller, business, branchId: (branch?.id as number) ?? null };
+}
+
+// The listing, if this user may manage it (their own, or their business's).
+async function manageableListing(userId: number, id: number) {
+  const ids = await sellerIdsFor(userId, "listings");
+  const l: any = await listings.findOne({ id, farmerId: { $in: ids } }).lean();
+  return l;
 }
 
 export const marketRouter = createRouter({
@@ -160,8 +203,9 @@ export const marketRouter = createRouter({
       const farmerIds = [...new Set(rows.map((r: any) => r.farmerId))];
       const farmers = await users.find({ id: { $in: farmerIds } }).lean();
       const byId = new Map(farmers.map((f: any) => [f.id, f]));
+      const bizBy = await businessesByOwner(farmerIds as number[]);
       const favSet = new Set(ctx.user?.favoriteListingIds ?? []);
-      const withFarmers = rows.map((r: any) => ({ ...withFarmer(r, byId.get(r.farmerId), "card"), isFavorited: favSet.has(r.id) }));
+      const withFarmers = rows.map((r: any) => ({ ...withFarmer(r, byId.get(r.farmerId), "card", bizBy.get(r.farmerId)), isFavorited: favSet.has(r.id) }));
 
       // Verified sellers first, then premium within each group. Array.sort
       // is stable, so listings keep their newest-first order within a tier.
@@ -176,9 +220,19 @@ export const marketRouter = createRouter({
       if (!r) return null;
       // Listings waiting for review (or rejected) are only visible to their seller; removed ones to nobody.
       if (r.status === "removed") return null;
-      if ((r.status === "pending" || r.status === "rejected") && ctx.user?.id !== r.farmerId) return null;
+      if ((r.status === "pending" || r.status === "rejected") && ctx.user?.id !== r.farmerId) {
+        if (!ctx.user || !(await sellerIdsFor(ctx.user.id, "listings")).includes(r.farmerId)) return null;
+      }
       const f: any = await users.findOne({ id: r.farmerId }).lean();
-      return withFarmer(r, f, "detail");
+      const biz: any = await businesses.findOne({ ownerId: r.farmerId }).lean();
+      let branch: any = null;
+      if (biz && r.branchId) branch = await branches.findOne({ id: r.branchId, businessId: biz.id, active: { $ne: false } }).lean();
+      return {
+        ...withFarmer(r, f, "detail", biz),
+        branchName: branch && !branch.isMain ? branch.name : null,
+        // A business's own phone is the contact number when it has one.
+        farmerPhone: (branch?.phone || biz?.phone) ?? f?.phone ?? null,
+      };
     }),
 
   // "Farmer Next Door" — real verified farmers with real listing counts (via
@@ -248,10 +302,13 @@ export const marketRouter = createRouter({
         .sort({ createdAt: -1 })
         .lean();
       const favSet = new Set(ctx.user?.favoriteListingIds ?? []);
+      const biz: any = await businesses.findOne({ ownerId: farmer.id }).lean();
+      const business = biz ? publicBusiness(biz, await branchesOf(biz.id)) : null;
 
       return {
         id: farmer.id,
-        name: farmer.name ?? "Farmer",
+        name: biz?.name ?? farmer.name ?? "Farmer",
+        business,
         avatar: farmer.avatar ?? null,
         location: farmer.location ?? null,
         ward: farmer.ward ?? null,
@@ -259,8 +316,8 @@ export const marketRouter = createRouter({
         reviewCount: farmer.reviewCount ?? 0,
         verified: !!farmer.verified,
         premium: !!farmer.premium,
-        phone: farmer.phone ?? null,
-        listings: rows.map((r: any) => ({ ...withFarmer(r, farmer, "card"), isFavorited: favSet.has(r.id) })),
+        phone: biz?.phone ?? farmer.phone ?? null,
+        listings: rows.map((r: any) => ({ ...withFarmer(r, farmer, "card", biz), isFavorited: favSet.has(r.id) })),
       };
     }),
 
@@ -292,9 +349,14 @@ export const marketRouter = createRouter({
       const cropId = crop?.id ?? 1;
       const id = await nextSeq("listings");
 
+      const own: any = await businesses.findOne({ ownerId: ctx.user.id }).lean();
+      const mainBranch: any = own ? (await branchesOf(own.id))[0] : null;
       const newListing = {
         id,
         farmerId: ctx.user.id,
+        businessId: own?.id ?? undefined,
+        branchId: mainBranch?.id ?? undefined,
+        createdBy: ctx.user.id,
         cropId,
         cropName: input.cropName,
         variety: parts.variety,
@@ -386,6 +448,9 @@ export const marketRouter = createRouter({
         farmerPhone: z.string().min(9),
         images: listingPhotos,
         acceptSellerTerms: z.boolean().optional(),
+        // Post for a business this user owns or works for (stock role).
+        businessId: z.number().optional(),
+        branchId: z.number().optional(),
         ...categoryFields,
       }),
     )
@@ -402,20 +467,25 @@ export const marketRouter = createRouter({
       if (!isKenyanMobile(typed)) {
         throw new TRPCError({ code: "BAD_REQUEST", message: "Enter a valid Kenyan mobile number, e.g. 0712 345 678" });
       }
+      const target = await listingSellerFor(farmer, input.businessId, input.branchId);
+      const seller: any = target.seller;
       if (!farmer.phone) updates.phone = typed;
       if (!farmer.name && input.farmerName.trim()) updates.name = input.farmerName.trim();
-      if (farmer.userType !== "farmer") updates.userType = "farmer";
+      if (!target.business && farmer.userType !== "farmer" && farmer.userType !== "business") updates.userType = "farmer";
       if (Object.keys(updates).length) await users.updateOne({ id: farmer.id }, { $set: updates });
       const parts = await categoryPartsFor(input);
       // Already have this exact listing for sale? Don't post it again.
-      const dup = await findExistingDuplicate(farmer.id, { ...input, ...parts });
+      const dup = await findExistingDuplicate(seller.id, { ...input, ...parts });
       if (dup) return { id: dup.id, status: dup.status, duplicate: true };
       const crop: any = await crops.findOne({ name: input.cropName }).lean();
       const id = await nextSeq("listings");
 
       const newListing = {
         id,
-        farmerId: farmer.id,
+        farmerId: seller.id,
+        businessId: target.business?.id ?? undefined,
+        branchId: target.branchId ?? undefined,
+        createdBy: farmer.id,
         cropId: crop?.id ?? (parts.categorySlug === "produce" ? 1 : 0),
         cropName: input.cropName,
         variety: parts.variety,
@@ -435,10 +505,11 @@ export const marketRouter = createRouter({
         currency: CURRENCY,
         description: input.description ?? null,
         images: input.images ?? [],
-        status: initialListingStatus(farmer),
+        status: initialListingStatus(seller),
       };
       await listings.create(newListing);
       if (newListing.status === "active") alertBuyersOfListing(newListing).catch(() => {});
+      if (target.business) return { id, status: newListing.status };
 
       // A farmer's location/ward don't change listing-to-listing, and
       // there's no separate profile-edit screen on the website yet —
@@ -484,11 +555,13 @@ export const marketRouter = createRouter({
       return { id };
     }),
 
+  // Your own listings, plus those of businesses you manage stock for.
   myListings: authedQuery.query(async ({ ctx }) => {
     await removeDuplicateListings(ctx.user.id);
-    return omitMongo(
-      await listings.find({ farmerId: ctx.user.id, status: { $ne: "removed" } }).sort({ createdAt: -1 }).lean(),
-    );
+    const ids = await sellerIdsFor(ctx.user.id, "listings");
+    const rows: any[] = await listings.find({ farmerId: { $in: ids }, status: { $ne: "removed" } }).sort({ createdAt: -1 }).lean();
+    const bizBy = await businessesByOwner(ids.filter((i) => i !== ctx.user.id).concat(ctx.user.id));
+    return omitMongo(rows).map((r: any) => ({ ...r, businessName: bizBy.get(r.farmerId)?.name ?? null }));
   }),
 
   // ─── A seller fixing their own listings ───
@@ -510,7 +583,7 @@ export const marketRouter = createRouter({
     )
     .mutation(async ({ ctx, input }) => {
       limit(`listing-edit:${ctx.user.id}`, 60, 60 * 60 * 1000, "edits");
-      const l: any = await listings.findOne({ id: input.id, farmerId: ctx.user.id }).lean();
+      const l: any = await manageableListing(ctx.user.id, input.id);
       if (!l || l.status === "removed") throw new TRPCError({ code: "NOT_FOUND", message: "Listing not found" });
       if (l.status === "rejected") {
         throw new TRPCError({ code: "BAD_REQUEST", message: "This listing was turned down by our team, so it can't be edited. Post a new one instead." });
@@ -545,15 +618,16 @@ export const marketRouter = createRouter({
           });
         }
       }
-      if (Object.keys(set).length) await listings.updateOne({ id, farmerId: ctx.user.id }, { $set: set });
-      await removeDuplicateListings(ctx.user.id); // an edit can make two listings the same
+      if (Object.keys(set).length) await listings.updateOne({ id, farmerId: l.farmerId }, { $set: set });
+      await removeDuplicateListings(l.farmerId); // an edit can make two listings the same
       return { ok: true };
     }),
 
   setMyListingStatus: authedQuery
     .input(z.object({ id: z.number(), status: z.enum(["sold", "active"]) }))
     .mutation(async ({ ctx, input }) => {
-      const err = await sellerSetStatus(ctx.user.id, input.id, input.status);
+      const l: any = await manageableListing(ctx.user.id, input.id);
+      const err = await sellerSetStatus(l?.farmerId ?? ctx.user.id, input.id, input.status);
       if (err) throw new TRPCError({ code: "BAD_REQUEST", message: err });
       return { ok: true, status: input.status };
     }),
@@ -561,7 +635,8 @@ export const marketRouter = createRouter({
   deleteMyListing: authedQuery
     .input(z.object({ id: z.number() }))
     .mutation(async ({ ctx, input }) => {
-      const err = await sellerRemoveListing(ctx.user.id, input.id);
+      const l: any = await manageableListing(ctx.user.id, input.id);
+      const err = await sellerRemoveListing(l?.farmerId ?? ctx.user.id, input.id);
       if (err) throw new TRPCError({ code: "BAD_REQUEST", message: err });
       return { ok: true };
     }),
@@ -605,8 +680,10 @@ export const marketRouter = createRouter({
   // counterparty's name/phone, not just raw listingId/buyerId/farmerId
   // numbers, so the frontend can render a real order list in one round trip.
   myOrders: authedQuery.query(async ({ ctx }) => {
+    // Staff with the orders role also see (and handle) their business's sales.
+    const sellerIds = await sellerIdsFor(ctx.user.id, "orders");
     const rows = await orders
-      .find({ $or: [{ buyerId: ctx.user.id }, { farmerId: ctx.user.id }] })
+      .find({ $or: [{ buyerId: ctx.user.id }, { farmerId: { $in: sellerIds } }] })
       .sort({ createdAt: -1 })
       .lean();
     if (!rows.length) return [];
@@ -623,15 +700,22 @@ export const marketRouter = createRouter({
     const userMap = new Map(partyRows.map((u: any) => [u.id, u]));
     const reviewedOrderIds = new Set((myReviews as any[]).map((r) => r.orderId));
     const disputed = await openDisputeOrderIds(orderIds);
+    const bizBy = await businessesByOwner([...new Set<number>(rows.map((r: any) => r.farmerId as number))]);
 
     return rows.map((r: any) => {
       const listing: any = listingMap.get(r.listingId);
-      const isFarmer = r.farmerId === ctx.user.id;
+      const isFarmer = sellerIds.includes(r.farmerId) && r.buyerId !== ctx.user.id;
       const counterpartyId = isFarmer ? r.buyerId : r.farmerId;
       const counterparty: any = userMap.get(counterpartyId);
+      const biz: any = bizBy.get(r.farmerId);
       return {
         id: r.id,
         role: isFarmer ? "farmer" : "buyer",
+        // Set when the seller is a business: its name, and (for staff) that
+        // this sale is the business's rather than their own.
+        businessName: biz?.name ?? null,
+        forBusiness: isFarmer && r.farmerId !== ctx.user.id,
+        sellerId: r.farmerId,
         cropName: listing?.cropName ?? "Produce",
         cropImage: listing?.images?.[0] ?? null,
         quantity: r.quantity,
@@ -642,7 +726,7 @@ export const marketRouter = createRouter({
         deliveryMethod: r.deliveryMethod,
         status: r.status,
         counterpartyId,
-        counterpartyName: counterparty?.name ?? "Unknown",
+        counterpartyName: (!isFarmer && biz?.name) || counterparty?.name || "Unknown",
         counterpartyPhone: counterparty?.phone ?? null,
         hasReviewed: reviewedOrderIds.has(r.id),
         createdAt: r.createdAt,
@@ -666,7 +750,7 @@ export const marketRouter = createRouter({
     .mutation(async ({ ctx, input }) => {
       const existing: any = await orders.findOne({ id: input.orderId }).lean();
       if (!existing) throw new Error("Order not found");
-      if (existing.farmerId !== ctx.user.id) {
+      if (existing.farmerId !== ctx.user.id && !(await sellerIdsFor(ctx.user.id, "orders")).includes(existing.farmerId)) {
         throw new Error("Only the seller can update this order's status");
       }
       // Money is held for paid orders, so the seller can't cancel or undo
@@ -802,6 +886,7 @@ export const marketRouter = createRouter({
     const farmerIds = [...new Set(rows.map((r: any) => r.farmerId))];
     const farmers = await users.find({ id: { $in: farmerIds } }).lean();
     const byId = new Map(farmers.map((f: any) => [f.id, f]));
-    return rows.map((r: any) => ({ ...withFarmer(r, byId.get(r.farmerId), "card"), isFavorited: true }));
+    const bizBy = await businessesByOwner(farmerIds as number[]);
+    return rows.map((r: any) => ({ ...withFarmer(r, byId.get(r.farmerId), "card", bizBy.get(r.farmerId)), isFavorited: true }));
   }),
 });
