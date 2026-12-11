@@ -1,7 +1,8 @@
 import { z } from "zod";
 import { TRPCError } from "@trpc/server";
 import { createRouter, publicQuery, authedQuery } from "./middleware";
-import { crops, cropGuides, spraySchedules, diagnoses, advisoryMessages, plantings, listings, users, nextSeq, omitMongo } from "@db/schema";
+import { crops, cropGuides, spraySchedules, diagnoses, advisoryMessages, chatConversations, plantings, listings, users, nextSeq, omitMongo } from "@db/schema";
+import { buildProfileContext, messageToTurn as toTurn, migrateLegacyMessages } from "./lib/zao-store";
 import { generateAiResponse, type ChatTurn } from "./lib/claude";
 import { checkRateLimit } from "./lib/rate-limit";
 import { isPremiumActive } from "./lib/premium";
@@ -32,38 +33,6 @@ const GUEST_HISTORY_TURNS = 8;
 // Most-recent-first Shop search terms kept per user — enough to be a useful
 // "what are they looking for" signal without growing unbounded.
 const RECENT_SEARCHES_MAX = 8;
-
-function toTurn(m: { direction: string; content: string; messageType: string }): ChatTurn {
-  return {
-    role: m.direction === "outgoing" ? "user" : "assistant",
-    content: m.messageType === "image" ? { photoDataUrl: m.content } : m.content,
-  };
-}
-
-// Builds a short, plain-language summary of what this farmer/buyer is
-// growing, has favorited, and has searched for recently — given to Claude
-// as background so replies (and AI Recommendations) can draw on real
-// interest signals, not just the current message. Returns undefined when
-// there's nothing worth mentioning, so the system prompt stays unchanged
-// for a brand-new account.
-async function buildProfileContext(user: any): Promise<string | undefined> {
-  const [activePlantings, favoriteListings] = await Promise.all([
-    plantings.find({ farmerId: user.id, status: "active" }).lean(),
-    user.favoriteListingIds?.length
-      ? listings.find({ id: { $in: user.favoriteListingIds } }).lean()
-      : Promise.resolve([]),
-  ]);
-
-  const growing = [...new Set(activePlantings.map((p: any) => p.cropName))];
-  const favorited = [...new Set((favoriteListings as any[]).map((l) => l.cropName))];
-  const searched = (user.recentSearches ?? []).slice(0, 5);
-
-  const bits: string[] = [];
-  if (growing.length) bits.push(`Currently growing: ${growing.join(", ")}.`);
-  if (favorited.length) bits.push(`Has favorited these crops/listings in the marketplace: ${favorited.join(", ")}.`);
-  if (searched.length) bits.push(`Recently searched for in the marketplace: ${searched.join(", ")}.`);
-  return bits.length ? bits.join(" ") : undefined;
-}
 
 export const advisoryRouter = createRouter({
   // ─── Crops ───
@@ -185,7 +154,53 @@ export const advisoryRouter = createRouter({
       return { result, analyzed: !!aiText };
     }),
 
-  // ─── Advisory Messages (WhatsApp-style chat) ───
+  // ─── Zao conversations (the chat itself streams via POST /api/zao/chat) ───
+  listConversations: authedQuery
+    .input(z.object({ lang: z.enum(["en", "sw"]).default("en") }).optional())
+    .query(async ({ ctx, input }) => {
+      await migrateLegacyMessages(ctx.user.id, input?.lang ?? "en");
+      const rows = await chatConversations
+        .find({ userId: ctx.user.id })
+        .sort({ lastMessageAt: -1, id: -1 })
+        .limit(100)
+        .lean();
+      return rows.map((r: any) => ({
+        id: r.id, title: r.title, lang: r.lang, messageCount: r.messageCount ?? 0,
+        lastMessageAt: r.lastMessageAt ?? r.updatedAt, createdAt: r.createdAt,
+      }));
+    }),
+
+  getConversation: authedQuery
+    .input(z.object({ id: z.number().int() }))
+    .query(async ({ ctx, input }) => {
+      const conv: any = await chatConversations.findOne({ id: input.id, userId: ctx.user.id }).lean();
+      if (!conv) throw new TRPCError({ code: "NOT_FOUND", message: "Conversation not found" });
+      const msgs = await advisoryMessages.find({ conversationId: conv.id, userId: ctx.user.id }).sort({ id: -1 }).limit(200).lean();
+      return {
+        conversation: { id: conv.id, title: conv.title, lang: conv.lang, memory: conv.memory ?? {}, lastMessageAt: conv.lastMessageAt },
+        messages: omitMongo(msgs.reverse()),
+      };
+    }),
+
+  renameConversation: authedQuery
+    .input(z.object({ id: z.number().int(), title: z.string().trim().min(1).max(60) }))
+    .mutation(async ({ ctx, input }) => {
+      const r = await chatConversations.updateOne({ id: input.id, userId: ctx.user.id }, { $set: { title: input.title, titleSetByUser: true } });
+      if (!r.matchedCount) throw new TRPCError({ code: "NOT_FOUND", message: "Conversation not found" });
+      return { success: true };
+    }),
+
+  deleteConversation: authedQuery
+    .input(z.object({ id: z.number().int() }))
+    .mutation(async ({ ctx, input }) => {
+      const conv = await chatConversations.findOne({ id: input.id, userId: ctx.user.id }).lean();
+      if (!conv) throw new TRPCError({ code: "NOT_FOUND", message: "Conversation not found" });
+      await advisoryMessages.deleteMany({ conversationId: input.id, userId: ctx.user.id });
+      await chatConversations.deleteOne({ id: input.id, userId: ctx.user.id });
+      return { success: true };
+    }),
+
+  // ─── Advisory Messages (legacy single-thread chat; kept for older clients) ───
   getMessages: authedQuery.query(async ({ ctx }) => {
     return omitMongo(
       await advisoryMessages
@@ -517,8 +532,8 @@ export function generateAdvisoryResponse(content: string, lang: Lang = "en", _cr
     return {
       content: t(
         lang,
-        `**Flowering Stage Guide** 🍅\n\n1. **Watering**: Keep soil moist, not waterlogged. 2-3 times/week.\n2. **Fertilizer**: Apply NPK 17:17:17 at 50g per plant\n3. **Pest Watch**: Check for whiteflies and aphids daily\n4. **Support**: Stake plants to prevent lodging\n\nWould you like product recommendations for this stage?`,
-        `**Mwongozo wa Hatua ya Kuchanua Maua** 🍅\n\n1. **Kumwagilia**: Weka udongo unyevu, sio kujaa maji. Mara 2-3 kwa wiki.\n2. **Mbolea**: Weka NPK 17:17:17 gramu 50 kwa mmea\n3. **Ufuatiliaji wa Wadudu**: Angalia inzi weupe na vidukari kila siku\n4. **Msaada**: Weka vigingi kuzuia mimea kulala chini\n\nUngependa mapendekezo ya bidhaa kwa hatua hii?`,
+        `**Flowering Stage Guide** 🍅\n\n1. **Watering**: Keep soil moist, not waterlogged. 2-3 times/week.\n2. **Fertilizer**: Top-dress at the rate on the bag label or from your soil test\n3. **Pest Watch**: Check for whiteflies and aphids daily\n4. **Support**: Stake plants to prevent lodging\n\nWould you like help with pests at this stage?`,
+        `**Mwongozo wa Hatua ya Kuchanua Maua** 🍅\n\n1. **Kumwagilia**: Weka udongo unyevu, sio kujaa maji. Mara 2-3 kwa wiki.\n2. **Mbolea**: Ongeza mbolea kwa kiwango kilicho kwenye mfuko au kutoka kipimo cha udongo\n3. **Ufuatiliaji wa Wadudu**: Angalia inzi weupe na vidukari kila siku\n4. **Msaada**: Weka vigingi kuzuia mimea kulala chini\n\nUngependa msaada kuhusu wadudu katika hatua hii?`,
       ),
       messageType: "text",
       metadata: {
@@ -536,7 +551,7 @@ export function generateAdvisoryResponse(content: string, lang: Lang = "en", _cr
       ),
       messageType: "text",
       metadata: {
-        actions: t(lang, "View Full Calendar,Buy Shamba Sokoni Seeds", "Ona Ratiba Kamili,Nunua Mbegu za Shamba Sokoni").split(","),
+        actions: t(lang, "View Full Calendar,Ask About Transplanting", "Ona Ratiba Kamili,Uliza Kuhusu Kupandikiza").split(","),
       },
     };
   }
@@ -556,20 +571,15 @@ export function generateAdvisoryResponse(content: string, lang: Lang = "en", _cr
   }
 
   // Product recommendations
-  if (hasAny(lower, ["product", "recommend", "fertilizer", "bidhaa", "pendekezo", "mbolea"])) {
+  // Honest fertiliser guidance — no invented products or prices.
+  if (hasAny(lower, ["product", "recommend", "fertilizer", "fertiliser", "bidhaa", "pendekezo", "mbolea"])) {
     return {
       content: t(
         lang,
-        `Based on your crop stage, here are Shamba Sokoni recommendations:\n\n**Shamba Sokoni Tomato Fertilizer**\nNPK 17:17:17 balanced formula\nPrice: KSh 1,500 per kg\n\n**Shamba Sokoni Pest Control**\nOrganic neem-based spray\nPrice: KSh 850 per liter\n\nWould you like to order any of these products?`,
-        `Kulingana na hatua ya zao lako, haya ni mapendekezo ya Shamba Sokoni:\n\n**Mbolea ya Nyanya ya Shamba Sokoni**\nMchanganyiko sawa wa NPK 17:17:17\nBei: KSh 1,500 kwa kilo\n\n**Dawa ya Wadudu ya Shamba Sokoni**\nDawa ya asili ya mwarobaini\nBei: KSh 850 kwa lita\n\nUngependa kuagiza bidhaa yoyote kati ya hizi?`,
+        `**Choosing fertiliser** 🌱\n\n1. **Test your soil first** if you can — KALRO and private labs test for pH and nutrients, so you buy only what the soil needs.\n2. **At planting:** a phosphorus-rich fertiliser (e.g. DAP or NPK 23:23:0) or well-rotted manure/compost helps roots establish.\n3. **Top-dressing:** a nitrogen fertiliser (e.g. CAN) during fast growth.\n4. **Rates:** follow the bag label, your soil test or your extension officer — they depend on the crop, soil and expected yield.\n\nPrices vary by area — compare at your local agrovet. Tell me your crop and county and I'll be more specific.`,
+        `**Kuchagua mbolea** 🌱\n\n1. **Pima udongo wako kwanza** ukiweza — KALRO na maabara binafsi hupima pH na virutubisho, ili ununue kile tu udongo unahitaji.\n2. **Wakati wa kupanda:** mbolea yenye fosforasi nyingi (k.m. DAP au NPK 23:23:0) au samadi/mboji iliyooza vizuri husaidia mizizi.\n3. **Kuongeza mbolea (top-dressing):** mbolea ya naitrojeni (k.m. CAN) wakati mmea unakua haraka.\n4. **Viwango:** fuata maelezo ya mfuko, kipimo cha udongo au afisa wa kilimo — hutegemea zao, udongo na mavuno unayotarajia.\n\nBei hutofautiana kwa eneo — linganisha kwenye agrovet iliyo karibu nawe. Niambie zao lako na kaunti yako nikupe ushauri mahususi zaidi.`,
       ),
-      messageType: "product_card",
-      metadata: {
-        products: [
-          { name: t(lang, "Shamba Sokoni NPK Fertilizer", "Mbolea ya Shamba Sokoni NPK"), price: 1500, unit: "kg" },
-          { name: t(lang, "Shamba Sokoni Organic Pest Spray", "Dawa ya Asili ya Wadudu ya Shamba Sokoni"), price: 850, unit: "liter" },
-        ],
-      },
+      messageType: "text",
     };
   }
 

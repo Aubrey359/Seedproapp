@@ -69,6 +69,9 @@ const userSchema = new Schema(
     phone: String,
     location: String,
     ward: String,
+    // Facts Zao has learned across all of this user's conversations
+    // (county, crops, livestock…), so a new chat starts already knowing them.
+    zaoProfile: Schema.Types.Mixed,
     bio: String,
     verified: { type: Boolean, default: false },
     // When the seller agreed to the Seller Terms, and which version.
@@ -386,6 +389,9 @@ const advisoryMessageSchema = new Schema(
     id: { type: Number, unique: true, index: true },
     userId: { type: Number, required: true },
     cropId: Number,
+    // Which Zao conversation this belongs to (web chat). Absent on WhatsApp
+    // log rows and on web messages from before conversations existed.
+    conversationId: { type: Number, index: true },
     direction: { type: String, enum: ["incoming", "outgoing"], required: true },
     content: { type: String, required: true },
     messageType: { type: String, enum: ["text", "image", "quick_reply", "product_card", "guide"], default: "text" },
@@ -394,6 +400,27 @@ const advisoryMessageSchema = new Schema(
   { timestamps: true, toJSON },
 );
 export const advisoryMessages = model("AdvisoryMessage", advisoryMessageSchema);
+
+// ─── Zao chat conversations (one farmer can keep several threads) ───
+const chatConversationSchema = new Schema(
+  {
+    id: { type: Number, unique: true, index: true },
+    userId: { type: Number, required: true, index: true },
+    title: { type: String, default: "" },
+    titleSetByUser: { type: Boolean, default: false },
+    lang: { type: String, enum: ["en", "sw"], default: "en" },
+    // What Zao has learned in this conversation (county, crops, problems…)
+    memory: Schema.Types.Mixed,
+    messageCount: { type: Number, default: 0 },
+    lastMessageAt: Date,
+    legacy: Boolean, // holds web messages from before conversations existed
+    // The reply currently being generated; an older generation (stopped or
+    // superseded by Regenerate) must not save over it.
+    activeGen: String,
+  },
+  { timestamps: true, toJSON },
+);
+export const chatConversations = model("ChatConversation", chatConversationSchema);
 
 // ─── Zones ───
 const zoneSchema = new Schema(
@@ -665,6 +692,7 @@ export interface User {
   lastRecommendationAt?: Date | null;
   favoriteListingIds?: number[];
   recentSearches?: string[];
+  zaoProfile?: Record<string, unknown> | null;
 }
 
 export interface InsertUser {

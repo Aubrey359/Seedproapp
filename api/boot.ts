@@ -12,6 +12,7 @@ import { connectDb } from "./lib/db";
 import { decodeImageDataUrl } from "./lib/avatar";
 import adminRouter from "./admin-router";
 import whatsappRouter from "./whatsapp-router";
+import { zaoChatHandler } from "./zao-chat";
 import { sendWhatsApp } from "./whatsapp/send";
 import { notifyFarmersOfPaidOrders } from "./lib/order-alerts";
 import { captureOrder } from "./lib/paypal";
@@ -273,6 +274,9 @@ app.get("/api/pesapal/ipn", async (c) => {
     return c.json({ ok: false }, 500);
   }
 });
+
+// Zao farming chat — streamed replies (Server-Sent Events)
+app.post("/api/zao/chat", zaoChatHandler);
 
 app.use("/api/trpc/*", async (c) => {
   return fetchRequestHandler({
