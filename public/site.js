@@ -655,9 +655,9 @@ function renderFarmerShopHeader(f) {
 
 function renderFarmerShop(farmerId) {
   var grid = document.getElementById('farmerShopGrid');
-  if (grid) grid.innerHTML = loadingHTML();
+  if (grid) grid.innerHTML = loadingHTML(4);
   var reviewsEl = document.getElementById('fsReviewsList');
-  if (reviewsEl) reviewsEl.innerHTML = '<p style="text-align:center;padding:20px;color:var(--grey-text)">Loading reviews…</p>';
+  if (reviewsEl) reviewsEl.innerHTML = ssLoadingHTML('Loading reviews…');
 
   fetch('/api/trpc/market.farmerProfile?input=' + encodeURIComponent(JSON.stringify({ json: { farmerId: farmerId } })))
     .then(function(r){ return r.json(); })
@@ -806,8 +806,21 @@ function renderShopGrid() {
   if (c) c.textContent = f.length + ' product' + (f.length!==1?'s':'');
 }
 
-function loadingHTML() {
-  return '<p style="grid-column:span 2;text-align:center;padding:24px;color:var(--grey-text)"><svg class=ic aria-hidden=true><use href=#i-wheat></use></svg> Loading fresh produce…</p>';
+// Skeleton product cards, shaped like the real cards, while listings load.
+function loadingHTML(n) {
+  n = n || 6;
+  var h = '<span class="sk-sr" role="status">Loading fresh produce…</span>';
+  for (var i = 0; i < n; i++) {
+    h += '<div class="prod-card sk-card" aria-hidden="true"><div class="prod-img sk"></div>' +
+      '<div class="prod-body"><i class="sk sk-line w80"></i><i class="sk sk-line w50"></i><i class="sk sk-line w60"></i>' +
+      '<div class="sk-row"><i class="sk sk-line w40"></i><i class="sk sk-pill"></i></div></div></div>';
+  }
+  return h;
+}
+
+// Small branded "loading" line for lists and panels (orders, farm, blog…).
+function ssLoadingHTML(msg) {
+  return '<div class="ss-inline-load" role="status"><span class="ss-inline-bar" aria-hidden="true"></span><span>' + escChat(msg || 'Loading…') + '</span></div>';
 }
 
 /* ── CART ACTIONS ── */
@@ -1777,7 +1790,7 @@ function renderOrdersPage() {
   var list = document.getElementById('ordersList');
   var empty = document.getElementById('ordersEmpty');
   if (!list) return;
-  list.innerHTML = '<p style="text-align:center;padding:24px;color:var(--grey-text)">Loading your orders…</p>';
+  list.innerHTML = ssLoadingHTML('Loading your orders…');
   if (empty) empty.style.display = 'none';
   fetch('/api/trpc/market.myOrders')
     .then(function(r){ return r.json(); })
@@ -1924,7 +1937,7 @@ function renderFarmPage() {
   var list = document.getElementById('farmPlantingsList');
   var empty = document.getElementById('farmPlantingsEmpty');
   if (!list) return;
-  list.innerHTML = '<p style="text-align:center;padding:24px;color:var(--grey-text)">Loading your farm…</p>';
+  list.innerHTML = ssLoadingHTML('Loading your farm…');
   if (empty) empty.style.display = 'none';
 
   fetch('/api/trpc/planting.myPlantings')
@@ -2657,7 +2670,7 @@ function submitAdvertRequest(e) {
 function renderBlogPage() {
   var el = document.getElementById('blogContent');
   if (!el) return;
-  el.innerHTML = '<p style="text-align:center;padding:40px 20px;color:var(--grey-text)">Loading…</p>';
+  el.innerHTML = ssLoadingHTML('Loading…');
   var qs = BLOG_TAB ? ('?input=' + encodeURIComponent(JSON.stringify({ json: { type: BLOG_TAB } }))) : '';
   fetch('/api/trpc/announcements.list' + qs)
     .then(function(r){ return r.json(); })

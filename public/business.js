@@ -122,7 +122,7 @@ function renderBusinessPage() {
   if (gate) gate.style.display = 'none';
   if (wrap) wrap.style.display = '';
   var panel = document.getElementById('bizPanel');
-  if (panel && !BIZ.data) panel.innerHTML = '<p class="biz-muted">Loading…</p>';
+  if (panel && !BIZ.data) panel.innerHTML = (typeof ssLoadingHTML === 'function') ? ssLoadingHTML('Loading your business…') : '<p class="biz-muted">Loading…</p>';
   BIZ.loading = true;
   bizQuery('business.mine').then(function(d) {
     BIZ.loading = false;

@@ -3012,3 +3012,71 @@ html[data-theme="dark"] .sr-add:not(.added) { background: var(--green-mid); colo
 .var-chip { padding: 7px 12px; border-radius: 100px; border: 1.5px solid var(--grey-border); background: var(--white); color: var(--dark); font: 700 13px 'Nunito', sans-serif; cursor: pointer; transition: background .12s, border-color .12s; }
 .var-chip:hover { border-color: var(--green); }
 .var-chip.on { background: var(--green-pale); border-color: var(--green); color: var(--green-dark); }
+
+/* ════════════════════════════════════════════
+   LOADING SYSTEM (SSLoad) — the start-up screen itself is styled in
+   index.html's <head> so it works before this file has loaded.
+   ════════════════════════════════════════════ */
+@keyframes ssSlide   { 0% { transform: translateX(-110%); } 100% { transform: translateX(340%); } }
+@keyframes ssShimmer { 0% { background-position: 150% 0; } 100% { background-position: -50% 0; } }
+@keyframes ssPulse   { 0%,100% { opacity: .45; } 50% { opacity: 1; } }
+
+/* Thin top bar while a page fetches its data */
+#ssTopBar { position: fixed; top: 0; left: 0; right: 0; height: 3px; z-index: 9998; pointer-events: none;
+  overflow: hidden; opacity: 0; transition: opacity .25s ease; background: rgba(22,168,99,.14); }
+#ssTopBar.on { opacity: 1; }
+#ssTopBar::after { content: ""; position: absolute; top: 0; bottom: 0; left: 0; width: 30%; border-radius: 0 3px 3px 0;
+  background: linear-gradient(90deg, rgba(22,168,99,0), var(--green-dark) 30%, var(--green) 70%, var(--green-light)); }
+#ssTopBar.on::after { animation: ssSlide 1.15s cubic-bezier(.45,.05,.35,1) infinite; }
+
+/* Skeleton blocks */
+.sk { background: linear-gradient(100deg, var(--t-green) 20%, var(--t-green-3) 40%, var(--white) 50%, var(--t-green-3) 60%, var(--t-green) 80%);
+  background-size: 250% 100%; animation: ssShimmer 1.4s linear infinite; }
+html[data-theme="dark"] .sk { background-image: linear-gradient(100deg, rgba(255,255,255,.05) 20%, rgba(255,255,255,.09) 45%, rgba(255,255,255,.14) 50%, rgba(255,255,255,.09) 55%, rgba(255,255,255,.05) 80%); }
+.sk-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.prod-card.sk-card { cursor: default; pointer-events: none; box-shadow: none; }
+.products-grid .prod-card.sk-card .prod-img { background-color: var(--t-green); }
+.products-grid .prod-card.sk-card { border-top: 1px solid var(--grey-border); }
+.sk-card .prod-body { display: flex; flex-direction: column; gap: 9px; }
+.sk-line { display: block; height: 11px; border-radius: 6px; }
+.sk-line.w80 { width: 80%; height: 13px; } .sk-line.w60 { width: 60%; } .sk-line.w50 { width: 50%; } .sk-line.w40 { width: 40%; height: 15px; }
+.sk-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 4px; }
+.sk-pill { display: block; width: 64px; height: 30px; border-radius: 99px; }
+
+/* Small branded loading line for lists and panels */
+.ss-inline-load { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 30px 16px;
+  color: var(--grey-text); font: 700 13px/1.4 'Nunito', sans-serif; text-align: center; grid-column: 1 / -1; }
+.ss-inline-bar { position: relative; display: block; width: 120px; height: 4px; border-radius: 99px; overflow: hidden; background: var(--t-green-2); }
+.ss-inline-bar::after { content: ""; position: absolute; top: 0; bottom: 0; left: 0; width: 40%; border-radius: inherit;
+  background: linear-gradient(90deg, rgba(22,168,99,0), var(--green-dark) 30%, var(--green) 70%, var(--green-light));
+  animation: ssSlide 1.3s cubic-bezier(.45,.05,.35,1) infinite; }
+
+/* Photos fade in once loaded; product tiles shimmer until then (the crop
+   icon underneath stays as the placeholder; a broken photo is removed). */
+html.ss-js .prod-photo, html.ss-js .blog-photo, html.ss-js .farmer-photo, html.ss-js .fp-photo { opacity: 0; transition: opacity .35s ease; }
+html.ss-js .sr-img img, html.ss-js .ss-thumb img { opacity: 0; transition: opacity .35s ease, transform .35s; }
+html.ss-js .prod-photo.is-loaded, html.ss-js .blog-photo.is-loaded, html.ss-js .farmer-photo.is-loaded, html.ss-js .fp-photo.is-loaded,
+html.ss-js .sr-img img.is-loaded, html.ss-js .ss-thumb img.is-loaded { opacity: 1; }
+.prod-img:has(> .prod-photo:not(.is-loaded))::after, .sr-img:has(> img:not(.is-loaded))::after {
+  content: ""; position: absolute; inset: 0; z-index: 1; pointer-events: none;
+  background: linear-gradient(100deg, rgba(255,255,255,0) 30%, rgba(255,255,255,.5) 50%, rgba(255,255,255,0) 70%);
+  background-size: 250% 100%; animation: ssShimmer 1.3s linear infinite; }
+html[data-theme="dark"] .prod-img:has(> .prod-photo:not(.is-loaded))::after,
+html[data-theme="dark"] .sr-img:has(> img:not(.is-loaded))::after { background-image: linear-gradient(100deg, rgba(255,255,255,0) 30%, rgba(255,255,255,.10) 50%, rgba(255,255,255,0) 70%); }
+
+/* Buttons that are busy ("Saving…", "Sending…") get a small spinner */
+button.ss-busy { cursor: progress; }
+button.ss-busy:disabled { opacity: .85; }
+button.ss-busy::before { content: ""; display: inline-block; flex: none; width: .95em; height: .95em; margin-right: .5em;
+  vertical-align: -.14em; border-radius: 50%; border: 2px solid currentColor; border-right-color: transparent;
+  animation: spin .7s linear infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  #ssTopBar.on::after { width: 100%; animation: ssPulse 1.6s ease-in-out infinite; }
+  .ss-inline-bar::after { width: 100%; animation: ssPulse 1.6s ease-in-out infinite; }
+  .sk, .prod-img:has(> .prod-photo:not(.is-loaded))::after, .sr-img:has(> img:not(.is-loaded))::after { animation: ssPulse 1.6s ease-in-out infinite; }
+  button.ss-busy::before { animation-duration: 1.6s; }
+  .zao-dots i, .ss-dot { animation-duration: 2.4s; }
+  html.ss-js .prod-photo, html.ss-js .blog-photo, html.ss-js .farmer-photo, html.ss-js .fp-photo,
+  html.ss-js .sr-img img, html.ss-js .ss-thumb img { transition: none; }
+}
