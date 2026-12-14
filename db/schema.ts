@@ -229,6 +229,20 @@ const listingSchema = new Schema(
 );
 export const listings = model("Listing", listingSchema);
 
+// ─── Marketplace search log ───
+// One row per normalised search phrase that found real listings, so the
+// search box can show genuinely popular searches (guests included).
+const searchLogSchema = new Schema(
+  {
+    key: { type: String, required: true, unique: true, index: true }, // normalised phrase
+    text: { type: String, required: true },                            // as typed (last seen)
+    count: { type: Number, default: 0 },
+    lastAt: { type: Date, default: Date.now, index: true },
+  },
+  { timestamps: true, toJSON },
+);
+export const searchLogs = model("SearchLog", searchLogSchema);
+
 // ─── Listing categories (what can be sold, and what the Sell form asks) ───
 // One document per main category. Seeded from DEFAULT_CATEGORIES in
 // api/lib/listing-categories.ts; admins can edit them and add new ones.

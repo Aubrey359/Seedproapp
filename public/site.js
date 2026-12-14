@@ -903,11 +903,7 @@ function setCat(cat, el) {
   renderShopGrid();
 }
 
-function filterProds() {
-  searchQ = (document.getElementById('shopSearch')||{}).value || '';
-  renderShopGrid();
-  recordSearchDebounced(searchQ);
-}
+// filterProds() and handleSearch() now live in search.js (smart search).
 
 // Logs what signed-in users search for so the AI (Uliza Zao chat + AI
 // Recommendations) can factor recent interest into its answers — a guest
@@ -940,22 +936,6 @@ function sortProds(v) {
 function shopCat(cat) { activeCat = cat; window.location.href = 'shop.html'; }
 
 /* ── NAV / UI ── */
-function handleSearch() {
-  var q = (document.getElementById('globalSearch')||{}).value||'';
-  if (!q.trim()) return;
-  recordSearchNow(q);
-  // If already on shop page, filter inline
-  var shopInput = document.getElementById('shopSearch');
-  if (shopInput) {
-    shopInput.value = q;
-    searchQ = q;
-    renderShopGrid();
-    shopInput.scrollIntoView({behavior:'smooth', block:'center'});
-  } else {
-    window.location.href = 'shop.html?q=' + encodeURIComponent(q);
-  }
-}
-
 function toggleCart() {
   document.getElementById('cartOverlay').classList.toggle('open');
   document.getElementById('cartDrawer').classList.toggle('open');

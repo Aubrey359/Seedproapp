@@ -16,6 +16,8 @@ import { UNITS, validateListingInput, ListingInputError, produceSubFor, unitPlur
 import { getCategories, getCategory } from "./lib/categories-store";
 import { sellerIdsFor, businessesByOwner, membershipIn, can, branchesOf, publicBusiness } from "./lib/business";
 import { businesses, branches } from "@db/schema";
+import { getIndex, runSearch, suggestFor, popularAndTrending, logSearch, invalidateSearchIndex, type IndexDoc } from "./lib/market-search";
+import { clientIp } from "./lib/payment-guard";
 
 // Per-user limits so one account can't flood the marketplace.
 // Every listing needs one real photo of the produce (a small JPEG/PNG/WebP
@@ -131,6 +133,24 @@ function withFarmer(r: any, f: any, extra: "card" | "detail", biz?: any) {
     : { ...base, farmerPhone: f?.phone ?? null };
 }
 
+// Search helpers: the card shape market.list returns, plus a few fields
+// the search results page shows (availability, type names).
+function cardFor(r: any, f: any, biz: any) {
+  return withFarmer(r, f, "card", biz);
+}
+function searchCard(d: IndexDoc, fav: Set<number>) {
+  return { ...d.card, isFavorited: fav.has(d.id), categoryName: d.catName, subcategoryName: d.subName || null, unitPrice: d.unitPrice };
+}
+function miniCard(d: IndexDoc) {
+  return {
+    id: d.id, name: d.name, image: d.card.images?.[0] ?? null, price: d.price, unit: d.unit, packSize: d.card.packSize,
+    county: d.county, category: d.cat, categoryName: d.catName, farmerName: d.card.farmerName, verified: d.verified,
+  };
+}
+function completionOut(c: { label: string; q: string; category: string; sub: string | null; count: number; minPrice: number; unit: string }) {
+  return { label: c.label, q: c.q, category: c.category, sub: c.sub, count: c.count, minPrice: Math.round(c.minPrice * 100) / 100, unit: c.unit };
+}
+
 // Who a new listing is filed under. A business owner's listings belong to
 // their business; staff with the stock role post for the business they
 // pick (the owner's account is the seller). Staff tied to one branch
@@ -211,6 +231,81 @@ export const marketRouter = createRouter({
       // is stable, so listings keep their newest-first order within a tier.
       const rank = (x: any) => (x.farmerVerified ? 2 : 0) + (x.farmerPremium ? 1 : 0);
       return withFarmers.sort((a: any, b: any) => rank(b) - rank(a));
+    }),
+
+  // ─── Smart search ───
+  // Full results with filters, sorting and paging. Reads the cached
+  // in-memory index (see lib/market-search.ts), not the database.
+  search: publicQuery
+    .input(
+      z.object({
+        q: z.string().max(120).optional(),
+        county: z.string().max(40).optional(),
+        category: z.string().max(40).optional(),
+        sub: z.string().max(60).optional(),
+        minPrice: z.number().min(0).max(1e9).optional(),
+        maxPrice: z.number().min(0).max(1e9).optional(),
+        unit: z.string().max(30).optional(),
+        availability: z.enum(["any", "now", "upcoming"]).optional(),
+        sort: z.enum(["relevance", "newest", "price-asc", "price-desc"]).optional(),
+        ignore: z.array(z.string().max(20)).max(10).optional(),
+        userCounty: z.string().max(40).optional(),
+        offset: z.number().int().min(0).max(5000).optional(),
+        limit: z.number().int().min(1).max(60).optional(),
+        record: z.boolean().optional(),
+      }),
+    )
+    .query(async ({ ctx, input }) => {
+      const idx = await getIndex(cardFor);
+      const userCounty = input.userCounty || ctx.user?.location || undefined;
+      const r = await runSearch(idx, { ...input, userCounty });
+      // A submitted search that found real listings counts towards
+      // "Popular searches" (a few per minute per visitor at most).
+      const q = (input.q || "").trim();
+      if (input.record && q && r.total > 0 && !r.loose && !r.corrected.length && !input.offset && checkRateLimit(`search-log:${clientIp(ctx.req)}`, 6, 60_000)) {
+        void logSearch(q);
+      }
+      const fav = new Set(ctx.user?.favoriteListingIds ?? []);
+      return { ...r, items: r.items.map((d) => searchCard(d, fav)) };
+    }),
+
+  // What the search box shows: as you type, matching products, types and
+  // listings; on focus, popular searches, trending listings and categories.
+  suggest: publicQuery
+    .input(z.object({ q: z.string().max(80).optional(), userCounty: z.string().max(40).optional() }))
+    .query(async ({ ctx, input }) => {
+      const idx = await getIndex(cardFor);
+      const fav = new Set(ctx.user?.favoriteListingIds ?? []);
+      const q = (input.q || "").trim();
+      if (!q) {
+        const p = await popularAndTrending(idx);
+        // Popular products when not enough searches have been made yet.
+        const popularProducts = p.popularFallback ? idx.completions.slice(0, 8).map(completionOut) : [];
+        const counts = new Map<string, number>();
+        for (const d of idx.docs) counts.set(d.cat, (counts.get(d.cat) || 0) + 1);
+        return {
+          q: "",
+          recent: (ctx.user?.recentSearches ?? []).slice(0, 6),
+          popular: p.popular,
+          popularProducts,
+          trendingKind: p.trendingKind,
+          trending: p.trending.map((id: number) => idx.byId.get(id)).filter(Boolean).map((d: any) => miniCard(d)),
+          categories: idx.cats.filter((c) => c.active !== false && counts.get(c.slug)).map((c) => ({ slug: c.slug, name: c.name, icon: c.icon || null, count: counts.get(c.slug) || 0 })),
+        };
+      }
+      const userCounty = input.userCounty || ctx.user?.location || undefined;
+      const s = suggestFor(idx, q, userCounty);
+      const r = await runSearch(idx, { q, prefix: true, limit: 4, userCounty });
+      return {
+        q,
+        completions: s.completions.slice(0, 6).map(completionOut),
+        categories: s.catHits.slice(0, 3).map((c) => ({ slug: c.slug, sub: c.sub, name: c.name, parent: c.parent, icon: c.icon, count: c.count })),
+        place: s.place,
+        products: r.items.map((d) => miniCard(d)),
+        total: r.total,
+        interpreted: r.interpreted,
+        fav: r.items.filter((d) => fav.has(d.id)).map((d) => d.id),
+      };
     }),
 
   getById: publicQuery
@@ -380,6 +475,7 @@ export const marketRouter = createRouter({
         status: initialListingStatus(ctx.user),
       };
       await listings.create(newListing);
+      invalidateSearchIndex();
       if (newListing.status === "active") alertBuyersOfListing(newListing).catch(() => {});
 
       return { id, status: newListing.status };
@@ -508,6 +604,7 @@ export const marketRouter = createRouter({
         status: initialListingStatus(seller),
       };
       await listings.create(newListing);
+      invalidateSearchIndex();
       if (newListing.status === "active") alertBuyersOfListing(newListing).catch(() => {});
       if (target.business) return { id, status: newListing.status };
 
@@ -619,6 +716,7 @@ export const marketRouter = createRouter({
         }
       }
       if (Object.keys(set).length) await listings.updateOne({ id, farmerId: l.farmerId }, { $set: set });
+      invalidateSearchIndex();
       await removeDuplicateListings(l.farmerId); // an edit can make two listings the same
       return { ok: true };
     }),
