@@ -1,6 +1,6 @@
 // MongoDB connection + first-run seed.
 import { env } from "./env";
-import { seedListingCategories, backfillListingCategories } from "./categories-store";
+import { seedListingCategories, backfillListingCategories, mergeCatalogueAdditions } from "./categories-store";
 import {
   mongoose,
   crops,
@@ -45,6 +45,7 @@ export function connectDb(): Promise<unknown> {
       await seedAnnouncements();
       await seedListingCategories().catch((e) => console.error("category seed error:", e));
       await backfillListingCategories().catch((e) => console.error("category backfill error:", e));
+      await mergeCatalogueAdditions().catch((e) => console.error("category merge error:", e));
       return mongoose.connection;
     })
     .catch((err: Error) => {

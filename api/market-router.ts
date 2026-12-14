@@ -12,7 +12,7 @@ import { payoutState, openDisputeOrderIds, maybeAutoVerifyFarmer } from "./lib/p
 import { checkRateLimit } from "./lib/rate-limit";
 import { isSafeImageDataUrl } from "./lib/avatar";
 import { findExistingDuplicate, removeDuplicateListings, sellerSetStatus, sellerRemoveListing } from "./lib/my-listings";
-import { UNITS, validateListingInput, ListingInputError, produceSubFor, unitPlural } from "./lib/listing-categories";
+import { UNITS, SEEDLING_VARIETIES, validateListingInput, ListingInputError, produceSubFor, unitPlural } from "./lib/listing-categories";
 import { getCategories, getCategory } from "./lib/categories-store";
 import { sellerIdsFor, businessesByOwner, membershipIn, can, branchesOf, publicBusiness } from "./lib/business";
 import { businesses, branches } from "@db/schema";
@@ -191,7 +191,7 @@ async function manageableListing(userId: number, id: number) {
 export const marketRouter = createRouter({
   // What can be sold: categories (with their fields and units) for the
   // Sell form, Shop filters and product cards.
-  categories: publicQuery.query(async () => ({ categories: await getCategories(), units: UNITS })),
+  categories: publicQuery.query(async () => ({ categories: await getCategories(), units: UNITS, seedlingVarieties: SEEDLING_VARIETIES })),
 
   // ─── Listings ───
   list: publicQuery

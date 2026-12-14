@@ -1,7 +1,7 @@
 // Loads listing categories from the database (with a short in-memory cache),
 // seeds the defaults, and files old listings under a category.
 import { listingCategories, listings } from "@db/schema";
-import { DEFAULT_CATEGORIES, produceSubFor, type CategoryDef } from "./listing-categories";
+import { DEFAULT_CATEGORIES, CATALOGUE_VERSION, produceSubFor, type CategoryDef } from "./listing-categories";
 
 let cache: { at: number; rows: CategoryDef[] } | null = null;
 const TTL = 60_000;
@@ -39,10 +39,42 @@ export async function seedListingCategories(): Promise<void> {
   const missing = DEFAULT_CATEGORIES.filter((c) => !have.has(c.slug));
   if (!missing.length) return;
   await listingCategories.insertMany(
-    missing.map((c) => ({ slug: c.slug, name: c.name, def: c, order: c.order ?? 99, active: true })),
+    missing.map((c) => ({ slug: c.slug, name: c.name, def: c, order: c.order ?? 99, active: true, catalogueVersion: CATALOGUE_VERSION })),
   );
   invalidateCategoryCache();
   console.log(`✅ Seeded ${missing.length} listing categor${missing.length === 1 ? "y" : "ies"}`);
+}
+
+// New built-in products (e.g. more seedling plants) are added to the
+// categories already in the database, once per CATALOGUE_VERSION. Only
+// adds products to existing subcategories; nothing an admin set is
+// removed or renamed, and a product an admin removes later stays removed.
+export async function mergeCatalogueAdditions(): Promise<void> {
+  const docs: any[] = await listingCategories.find({ $or: [{ catalogueVersion: { $exists: false } }, { catalogueVersion: { $lt: CATALOGUE_VERSION } }] }).lean();
+  let changed = 0;
+  for (const doc of docs) {
+    const d = DEFAULT_CATEGORIES.find((c) => c.slug === doc.slug);
+    const def = doc.def || {};
+    let added = 0;
+    if (d && Array.isArray(def.subcategories)) {
+      for (const sub of def.subcategories) {
+        const ds = d.subcategories.find((s) => s.slug === sub.slug);
+        if (!ds?.products?.length) continue;
+        const have = new Set((sub.products || []).map((p: string) => p.toLowerCase()));
+        const extra = ds.products.filter((p) => !have.has(p.toLowerCase()));
+        if (extra.length) { sub.products = [...(sub.products || []), ...extra]; added += extra.length; }
+      }
+    }
+    await listingCategories.updateOne(
+      { _id: doc._id },
+      { $set: { ...(added ? { def } : {}), catalogueVersion: CATALOGUE_VERSION } },
+    );
+    if (added) changed++;
+  }
+  if (changed) {
+    invalidateCategoryCache();
+    console.log(`✅ Added new built-in products to ${changed} listing categor${changed === 1 ? "y" : "ies"}`);
+  }
 }
 
 // Listings posted before categories existed are all farm produce: file

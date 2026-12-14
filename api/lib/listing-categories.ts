@@ -143,15 +143,15 @@ export const DEFAULT_CATEGORIES: CategoryDef[] = [
     quantityLabel: "How many {units} do you have?",
     descriptionPlaceholder: "How they were raised, when they're ready to transplant, delivery…",
     subcategories: [
-      { slug: "fruit-seedlings", name: "Fruit seedlings", products: ["Avocado", "Mango", "Orange", "Passion fruit", "Pawpaw", "Macadamia", "Tree tomato", "Banana (tissue culture)", "Apple", "Lemon"] },
-      { slug: "vegetable-seedlings", name: "Vegetable seedlings", products: ["Tomato", "Cabbage", "Kale", "Sukuma Wiki", "Onion", "Capsicum", "Spinach", "Cauliflower"] },
+      { slug: "fruit-seedlings", name: "Fruit seedlings", products: ["Avocado", "Mango", "Orange", "Passion fruit", "Pawpaw", "Apple", "Tree tomato", "Strawberry", "Dragon fruit", "Watermelon", "Macadamia", "Banana (tissue culture)", "Lemon"] },
+      { slug: "vegetable-seedlings", name: "Vegetable seedlings", products: ["Tomato", "Cabbage", "Sukuma Wiki", "Spinach", "Capsicum", "Peppers (chilli)", "Onion", "Kale", "Cauliflower", "Broccoli", "Lettuce", "Beetroot", "Cucumber", "Courgette (zucchini)", "Terere (amaranthus)", "Managu (giant nightshade)"] },
       { slug: "tree-seedlings", name: "Tree seedlings", products: ["Grevillea", "Eucalyptus", "Cypress", "Pine", "Bamboo", "Moringa", "Croton"] },
       { slug: "flower-seedlings", name: "Flower seedlings", products: ["Roses", "Marigold", "Bougainvillea", "Hibiscus"] },
       { slug: "coffee-seedlings", name: "Coffee seedlings", products: ["Coffee"] },
       { slug: "tea-seedlings", name: "Tea seedlings", products: ["Tea"] },
       { slug: "forestry-seedlings", name: "Forestry seedlings", products: ["Mukau (Melia)", "Mvule", "Cedar", "Acacia", "Neem"] },
       { slug: "cuttings", name: "Plant cuttings", products: ["Sweet potato vines", "Cassava cuttings", "Napier grass splits", "Sugarcane setts"], units: ["cutting", "bundle"] },
-      { slug: "grafted", name: "Grafted seedlings", products: ["Avocado", "Mango", "Orange", "Macadamia", "Apple"], defaults: { grafted: "yes" } },
+      { slug: "grafted", name: "Grafted seedlings", products: ["Avocado", "Mango", "Orange", "Apple", "Macadamia"], defaults: { grafted: "yes" } },
       { slug: "seeds", name: "Seeds for planting", products: ["Maize seed", "Bean seed", "Vegetable seed", "Grass seed", "Sunflower seed"], units: ["packet", "kg", "g"] },
     ],
     fields: [
@@ -409,3 +409,31 @@ export function validateListingInput(
   }
   return { subcategorySlug: sub.slug, quantityUnit: unit, packSize, minOrder, specs };
 }
+
+// Varieties nurseries in Kenya commonly raise, by plant. The Sell form
+// shows them as one-tap choices once a seedling plant is picked (sellers
+// can still type any other variety). Keyed by the plant name in lower
+// case, without anything in brackets.
+export const SEEDLING_VARIETIES: Record<string, string[]> = {
+  tomato: ["Zara F1", "Nova F1", "Ansal F1", "Terminator F1"],
+  cabbage: ["Gloria F1", "Proctor F1", "Kilimo F1", "Queen F1", "Victoria F1", "Faida", "Powerslam", "Red cabbage"],
+  spinach: ["Fordhook", "Giant"],
+  "sukuma wiki": ["Ahadi F1", "Spinner", "Tausi", "Top Bunch", "Thousand Headed", "Malkia F1 (curly kale)"],
+  kale: ["Malkia F1 (curly kale)", "Thousand Headed", "Tausi"],
+  capsicum: ["Calypso", "Superbell", "Superwonder", "Victory Red", "Victory Yellow", "Nyuki Yellow", "Nyuki Red"],
+  peppers: ["Bird's Eye", "Red Thunder"],
+  cauliflower: ["Bella"],
+  broccoli: ["Titanic", "Harriet"],
+  watermelon: ["Sukari"],
+  cucumber: ["Ashley"],
+  orange: ["Pixie", "Tangerine", "Washington"],
+  avocado: ["Hass"],
+  mango: ["Tommy", "Apple mango"],
+  apple: ["Green apple", "Red apple"],
+  "passion fruit": ["Purple passion", "Yellow passion", "Sweet granadilla"],
+  pawpaw: ["Sharp F1", "Red Royale", "Vega F1", "Glory F1"],
+};
+
+// Bump when DEFAULT_CATEGORIES gains products, so categories already in
+// the database receive them once (see mergeCatalogueAdditions).
+export const CATALOGUE_VERSION = 2;

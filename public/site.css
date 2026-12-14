@@ -3005,3 +3005,10 @@ html[data-theme="dark"] .sr-add:not(.added) { background: var(--green-mid); colo
 .ss-bar input:not([type=checkbox]):not([type=radio]):not([type=range]) { background-color: transparent; }
 .sr-btn-ghost { height: 44px; padding: 0 20px; border-radius: 100px; border: 1.5px solid var(--green); background: var(--white); color: var(--green-dark); font: 800 14px 'Nunito', sans-serif; cursor: pointer; transition: background .15s; }
 .sr-btn-ghost:hover { background: var(--green-pale); }
+
+/* Sell form: one-tap variety choices */
+.var-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; align-items: center; }
+.var-chips-h { width: 100%; font-size: 12px; color: var(--grey-text); font-weight: 700; }
+.var-chip { padding: 7px 12px; border-radius: 100px; border: 1.5px solid var(--grey-border); background: var(--white); color: var(--dark); font: 700 13px 'Nunito', sans-serif; cursor: pointer; transition: background .12s, border-color .12s; }
+.var-chip:hover { border-color: var(--green); }
+.var-chip.on { background: var(--green-pale); border-color: var(--green); color: var(--green-dark); }

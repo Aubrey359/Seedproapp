@@ -9,7 +9,7 @@
    category or field added in Admin → Categories works without code changes.
    ════════════════════════════════════════════════════════════════ */
 
-var LCATS = [], LUNITS = {}, LCATS_READY = false, _lcatsPromise = null;
+var LCATS = [], LUNITS = {}, LSEEDVAR = {}, LCATS_READY = false, _lcatsPromise = null;
 
 function loadListingCategories() {
   if (_lcatsPromise) return _lcatsPromise;
@@ -19,6 +19,7 @@ function loadListingCategories() {
       var j = (d && d.result && d.result.data && d.result.data.json) || {};
       LCATS = j.categories || [];
       LUNITS = j.units || {};
+      LSEEDVAR = j.seedlingVarieties || {};
       LCATS_READY = true;
       renderSellCategoryTiles();
       renderShopCategoryRow();
@@ -308,11 +309,40 @@ function onSellProductChange() {
   updateSellPriceLabels();
   updateSellProgress();
 }
+// Known varieties for the chosen plant: nursery varieties for seedlings,
+// common produce varieties otherwise. Shown as one-tap buttons as well as
+// typing suggestions; any other variety can still be typed.
+function sellVarietiesFor(product) {
+  var p = String(product || '').trim();
+  if (!p) return [];
+  if (SELL.cat && SELL.cat.slug === 'seedlings' && SELL.sub !== 'seeds' && SELL.sub !== 'cuttings') {
+    var key = p.toLowerCase().replace(/\s*\(.*?\)\s*/g, ' ').replace(/\s+/g, ' ').trim();
+    var v = LSEEDVAR[key] || LSEEDVAR[key.replace(/s$/, '')];
+    if (v) return v;
+  }
+  return (typeof VARIETY_SUGGESTIONS !== 'undefined' && VARIETY_SUGGESTIONS[p]) || [];
+}
 function updateSellVarietySuggestions() {
   var list = document.getElementById('fVarietyList'); if (!list) return;
-  var p = currentSellProduct();
-  var sugg = (typeof VARIETY_SUGGESTIONS !== 'undefined' && VARIETY_SUGGESTIONS[p]) || [];
+  var sugg = sellVarietiesFor(currentSellProduct());
   list.innerHTML = sugg.map(function(v){ return '<option value="' + escChat(v) + '">'; }).join('');
+  renderSellVarietyChips(sugg);
+}
+function renderSellVarietyChips(sugg) {
+  var box = document.getElementById('fVarietyChips'); if (!box) return;
+  var cur = (document.getElementById('fVariety').value || '').trim().toLowerCase();
+  if (!sugg || !sugg.length) { box.innerHTML = ''; box.style.display = 'none'; return; }
+  box.style.display = '';
+  box.innerHTML = '<span class="var-chips-h">Popular varieties, tap one:</span>' + sugg.map(function(v){
+    var on = v.toLowerCase() === cur;
+    return '<button type="button" class="var-chip' + (on ? ' on' : '') + '" aria-pressed="' + on + '" data-v="' + escChat(v) + '" onclick="pickSellVariety(this.getAttribute(\'data-v\'))">' + (on ? '✓ ' : '') + escChat(v) + '</button>';
+  }).join('');
+}
+function pickSellVariety(v) {
+  var input = document.getElementById('fVariety');
+  input.value = input.value.trim().toLowerCase() === String(v).toLowerCase() ? '' : v;
+  renderSellVarietyChips(sellVarietiesFor(currentSellProduct()));
+  updateSellProgress();
 }
 
 function currentSellUnit() {
@@ -361,6 +391,7 @@ document.addEventListener('input', function(e){
   var id = e.target && e.target.id;
   if (id === 'fPack' || id === 'fPrice' || id === 'fQty' || id === 'fMinOrder' || id === 'fUnitCustom') { updateSellPriceLabels(); updateSellProgress(); }
   if (id === 'fProductOther') { updateSellVarietySuggestions(); updateSellProgress(); }
+  if (id === 'fVariety') renderSellVarietyChips(sellVarietiesFor(currentSellProduct()));
 });
 
 function updateSellProgress() {
@@ -600,6 +631,7 @@ function openSellForEdit(l) {
   document.getElementById('fMinOrder').value = l.minOrder || '';
   selectSellSub(subSlug, { noScroll: true, product: l.cropName, specs: l.specs || {}, unit: l.quantityUnit || 'kg' });
   document.getElementById('fVariety').value = l.variety || '';
+  updateSellVarietySuggestions();
   document.getElementById('fTitle').value = l.title || '';
   document.getElementById('fDesc').value = l.description || '';
   var locSel = document.getElementById('fLocation');

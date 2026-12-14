@@ -253,6 +253,7 @@ const listingCategorySchema = new Schema(
     def: { type: Schema.Types.Mixed, required: true }, // the full CategoryDef
     order: { type: Number, default: 99 },
     active: { type: Boolean, default: true },
+    catalogueVersion: Number, // last built-in product list merged in
   },
   { timestamps: true, toJSON },
 );
