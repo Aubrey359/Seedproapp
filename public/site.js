@@ -1519,6 +1519,8 @@ function refreshActivePageForAuth() {
   if (farmPage && farmPage.classList.contains('active') && typeof renderFarmPage === 'function') renderFarmPage();
   var accountPage = document.getElementById('page-account');
   if (accountPage && accountPage.classList.contains('active') && typeof renderAccountPage === 'function') renderAccountPage();
+  var scanPage = document.getElementById('page-scan');
+  if (scanPage && scanPage.classList.contains('active') && typeof pcOnShow === 'function') pcOnShow();
   var bizPage = document.getElementById('page-business');
   if (bizPage && bizPage.classList.contains('active') && typeof renderBusinessPage === 'function') { BIZ.data = null; renderBusinessPage(); }
   var farmersPage = document.getElementById('page-farmers');
@@ -3399,6 +3401,7 @@ function renderMyListingsCard() {
         : '<div class="ml-img ml-noimg"><svg class=ic aria-hidden=true><use href=#i-wheat></use></svg></div>';
       var acts = [];
       if (l.status !== 'rejected') acts.push('<button class="ml-btn" onclick="openEditListing(' + l.id + ')"><svg class=ic aria-hidden=true><use href=#i-pencil></use></svg> Edit</button>');
+      if (l.status !== 'rejected') acts.push('<button class="ml-btn" onclick="openListingPhotos(' + l.id + ')"><svg class=ic aria-hidden=true><use href=#i-camera></use></svg> Photos (' + Math.min((l.images || []).length, 4) + '/4)</button>');
       if (l.status === 'active' || l.status === 'reserved') acts.push('<button class="ml-btn" onclick="setMyListingStatus(' + l.id + ',\'sold\')"><svg class=ic aria-hidden=true><use href=#i-circle-check></use></svg> Mark sold</button>');
       if (l.status === 'sold' || l.status === 'expired') acts.push('<button class="ml-btn" onclick="setMyListingStatus(' + l.id + ',\'active\')"><svg class=ic aria-hidden=true><use href=#i-refresh-cw></use></svg> Back on sale</button>');
       acts.push('<button class="ml-btn ml-del" onclick="deleteMyListing(' + l.id + ')"><svg class=ic aria-hidden=true><use href=#i-trash-2></use></svg> Delete</button>');
@@ -3408,7 +3411,7 @@ function renderMyListingsCard() {
           '<div class="ml-meta">' + Number(l.quantity).toLocaleString() + ' ' + escChat(unitName(unit, l.quantity)) +
             ' · KSh ' + Number(l.expectedPrice).toLocaleString() + (pack > 1 ? ' for ' : '/') + escChat(priceUnitLabel(unit, pack)) +
             ' · ' + escChat(l.location || '') + '</div>' +
-          ((l.images && l.images.length) || l.status === 'rejected' ? '' : '<div class="ml-meta ml-warn">No photo yet. Tap Edit to add one so buyers trust it.</div>') +
+          ((l.images && l.images.length) || l.status === 'rejected' ? '' : '<div class="ml-meta ml-warn">No photo yet. Tap Photos to add one so buyers trust it.</div>') +
           '<div class="ml-meta">#' + l.id + (l.createdAt ? ' · posted ' + new Date(l.createdAt).toLocaleDateString('en-GB', { day:'numeric', month:'short' }) : '') + '</div>' +
           '<div class="ml-actions">' + acts.join('') + '</div>' +
         '</div></div>';

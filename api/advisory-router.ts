@@ -5,6 +5,8 @@ import { crops, cropGuides, spraySchedules, diagnoses, advisoryMessages, chatCon
 import { buildProfileContext, messageToTurn as toTurn, migrateLegacyMessages } from "./lib/zao-store";
 import { generateAiResponse, type ChatTurn } from "./lib/claude";
 import { checkRateLimit } from "./lib/rate-limit";
+import { isSafeImageDataUrl } from "./lib/avatar";
+import { diagnosePlant, reportToText, PHOTO_VIEWS } from "./lib/plant-diagnosis";
 import { isPremiumActive } from "./lib/premium";
 
 const RECOMMENDATION_REFRESH_COOLDOWN_MS = 60 * 60 * 1000;
@@ -102,8 +104,23 @@ export const advisoryRouter = createRouter({
   // the plant first (like a plant-ID app), then check its health too.
   scanPlant: publicQuery
     .input(z.object({
-      cropName: z.string().optional(),
-      photoDataUrl: z.string().min(1).max(500_000),
+      // Up to four photos of the same plant from different angles. Older
+      // clients send a single photoDataUrl.
+      photos: z.array(z.object({
+        dataUrl: z.string().min(1).max(500_000),
+        view: z.enum(PHOTO_VIEWS).nullable().optional(),
+      })).max(4).optional(),
+      photoDataUrl: z.string().min(1).max(500_000).optional(),
+      cropName: z.string().trim().max(60).optional(),
+      // Optional details the farmer can add to help the diagnosis.
+      details: z.object({
+        plantAge: z.string().trim().max(60).optional(),
+        affectedParts: z.array(z.string().trim().max(30)).max(8).optional(),
+        symptoms: z.array(z.string().trim().max(40)).max(12).optional(),
+        otherSymptoms: z.string().trim().max(300).optional(),
+        started: z.string().trim().max(60).optional(),
+        location: z.string().trim().max(80).optional(),
+      }).optional(),
       lang: z.enum(["en", "sw"]).default("en"),
     }))
     .mutation(async ({ ctx, input }) => {
@@ -111,47 +128,35 @@ export const advisoryRouter = createRouter({
       if (!checkRateLimit(`scan-plant:${ip}`, SCAN_MAX_PER_HOUR, SCAN_RATE_WINDOW_MS)) {
         throw new TRPCError({ code: "TOO_MANY_REQUESTS", message: "Too many scans — please try again in a bit." });
       }
-
-      // This is a one-shot result screen, not the chat — there's no reply
-      // box, so a response that ends in a question to the farmer is a dead
-      // end. Told explicitly, since the model doesn't otherwise know that.
-      const noReplyNote = t(
-        input.lang,
-        ` This is a one-time photo check, not a chat — I won't be able to reply to any follow-up questions you ask, so please give your complete best assessment now rather than asking me anything. If it'd genuinely help to discuss further, say so and suggest I use the separate "Uliza Zao" chat for that — but don't end with an open question expecting an answer.`,
-        ` Huu ni ukaguzi wa picha wa mara moja, si mazungumzo — sitaweza kujibu maswali yoyote ya ufuatiliaji, hivyo tafadhali toa tathmini yako kamili zaidi sasa badala ya kuniuliza chochote. Ikiwa itasaidia kweli kuzungumza zaidi, sema hivyo na pendekeza nitumie mazungumzo tofauti ya "Uliza Zao" kwa hilo — lakini usimalize kwa swali wazi linalotarajia jibu.`,
-      );
-      const caption = (input.cropName
-        ? t(
-            input.lang,
-            `This is a photo of my ${input.cropName} plant. Please check it closely for any visible pest damage, disease symptoms, nutrient deficiency signs, or other health issues, and tell me what you see and what I should do about it.`,
-            `Hii ni picha ya mmea wangu wa ${input.cropName}. Tafadhali angalia kwa makini kama kuna dalili za wadudu, ugonjwa, upungufu wa virutubisho, au tatizo lingine la afya, kisha niambie unachokiona na nifanye nini.`,
-          )
-        : t(
-            input.lang,
-            `I don't know what this plant is — please identify it first (the crop/species, and the variety too if you can tell), then check it closely for any visible pest damage, disease symptoms, nutrient deficiency signs, or other health issues, and tell me what you see and what I should do about it.`,
-            `Sijui mmea huu ni upi — tafadhali kwanza unitambulishe (zao/aina, na aina mahususi kama unaweza kujua), kisha uangalie kwa makini kama kuna dalili za wadudu, ugonjwa, upungufu wa virutubisho, au tatizo lingine la afya, kisha niambie unachokiona na nifanye nini.`,
-          )) + noReplyNote;
-      const turn: ChatTurn = { role: "user", content: { photoDataUrl: input.photoDataUrl, caption } };
-      const aiText = await generateAiResponse([turn], input.lang);
-
-      const result = aiText ?? t(
-        input.lang,
-        "I couldn't complete an automatic check just now, but your photo has been saved — feel free to ask me about any specific symptoms you're seeing in the chat.",
-        "Sikuweza kukamilisha ukaguzi wa kiotomatiki kwa sasa, lakini picha yako imehifadhiwa — jisikie huru kuniuliza kuhusu dalili zozote unazoona kwenye mazungumzo.",
-      );
+      const photos = (input.photos?.length ? input.photos : input.photoDataUrl ? [{ dataUrl: input.photoDataUrl, view: null }] : [])
+        .filter((p) => isSafeImageDataUrl(p.dataUrl, 500_000));
+      if (!photos.length) {
+        throw new TRPCError({ code: "BAD_REQUEST", message: "Please add at least one clear photo (JPG, PNG or WebP)." });
+      }
+      const details = { ...(input.details || {}), crop: input.cropName || undefined };
+      const out = await diagnosePlant(photos, details, input.lang);
+      const report = out.ok ? out.report : null;
 
       if (ctx.user) {
         await diagnoses.create({
           id: await nextSeq("diagnoses"),
           farmerId: ctx.user.id,
-          cropName: input.cropName || undefined,
-          photoUrl: input.photoDataUrl,
-          diagnosis: result,
-          status: aiText ? "diagnosed" : "pending",
-        });
+          cropName: input.cropName || report?.plant.name || undefined,
+          photoUrl: photos[0].dataUrl,
+          photos: photos.map((p) => p.dataUrl),
+          details,
+          report: report ?? undefined,
+          diagnosis: report ? reportToText(report) : undefined,
+          status: report ? "diagnosed" : "pending",
+        }).catch((e: any) => console.error("[scan] couldn't save diagnosis:", e?.message));
       }
 
-      return { result, analyzed: !!aiText };
+      return {
+        report,
+        analyzed: !!report,
+        error: out.ok ? null : out.reason,
+        summary: report ? reportToText(report) : null,
+      };
     }),
 
   // ─── Zao conversations (the chat itself streams via POST /api/zao/chat) ───

@@ -160,7 +160,7 @@ function dynFieldsBind(root, fields, pfx, onChange) {
 /* ── The Sell form ──────────────────────────────────────────── */
 var SELL = { cat: null, sub: null, editId: null, photos: [] };
 var SELL_PFX = 'fs_';
-var SELL_MAX_PHOTOS = 6;
+var SELL_MAX_PHOTOS = 4;
 
 function renderSellCategoryTiles() {
   var g = document.getElementById('sellCatGrid'); if (!g) return;
@@ -740,3 +740,78 @@ function closeListingSheet() { var m = document.getElementById('listingSheet'); 
 document.addEventListener('keydown', function(e){ if (e.key === 'Escape') closeListingSheet(); });
 
 loadListingCategories();
+
+
+/* ── My Listings: change a listing's photos (up to 4) without opening the
+   whole Sell form. The first photo is the cover buyers see. ── */
+var MLP = { id: null, photos: [], busy: false };
+function openListingPhotos(id) {
+  var l = (typeof MY_LISTINGS !== 'undefined' ? MY_LISTINGS : []).filter(function(x) { return x.id === id; })[0];
+  if (!l) return;
+  MLP = { id: id, photos: (l.images || []).slice(0, SELL_MAX_PHOTOS), busy: false, name: listingDisplayName(l.cropName, l.variety) };
+  var old = document.getElementById('mlPhotoModal');
+  if (old) old.remove();
+  var m = document.createElement('div');
+  m.id = 'mlPhotoModal';
+  m.innerHTML = '<div class="mpesa-overlay" onclick="closeListingPhotos()"></div>' +
+    '<div class="mpesa-sheet" role="dialog" aria-labelledby="mlpTitle">' +
+      '<button class="auth-close" onclick="closeListingPhotos()" aria-label="Close">✕</button>' +
+      '<h2 class="auth-title" id="mlpTitle">' + licon('camera') + ' Photos</h2>' +
+      '<p class="auth-sub">' + escChat(MLP.name) + ' · up to ' + SELL_MAX_PHOTOS + ' photos. The first one is the cover buyers see.</p>' +
+      '<input type="file" accept="image/*" multiple id="mlpInput" hidden onchange="addListingPhotos(this)">' +
+      '<div class="mlp-grid" id="mlpGrid"></div>' +
+      '<button class="auth-submit" id="mlpSave" onclick="saveListingPhotos()">' + licon('save') + ' Save photos</button>' +
+    '</div>';
+  document.body.appendChild(m);
+  renderListingPhotos();
+}
+function closeListingPhotos() { var m = document.getElementById('mlPhotoModal'); if (m) m.remove(); }
+function renderListingPhotos() {
+  var g = document.getElementById('mlpGrid');
+  if (!g) return;
+  var html = MLP.photos.map(function(src, i) {
+    return '<div class="mlp-cell"><img src="' + escChat(src) + '" alt="Photo ' + (i + 1) + '">' +
+      '<button type="button" class="pc-x" aria-label="Remove photo ' + (i + 1) + '" onclick="MLP.photos.splice(' + i + ',1);renderListingPhotos()">' + licon('x') + '</button>' +
+      (i === 0 ? '<span class="mlp-cover">Cover</span>' : '<button type="button" class="mlp-star" onclick="var p=MLP.photos.splice(' + i + ',1)[0];MLP.photos.unshift(p);renderListingPhotos()">★ Make cover</button>') +
+    '</div>';
+  }).join('');
+  if (MLP.photos.length < SELL_MAX_PHOTOS) {
+    html += '<button type="button" class="mlp-cell mlp-add" onclick="document.getElementById(\'mlpInput\').click()">' + licon('plus') + '<span>Add photo</span></button>';
+  }
+  g.innerHTML = html;
+  var save = document.getElementById('mlpSave');
+  if (save) save.disabled = MLP.busy || !MLP.photos.length;
+}
+function addListingPhotos(input) {
+  var files = [].slice.call(input.files || [], 0, SELL_MAX_PHOTOS - MLP.photos.length);
+  input.value = '';
+  if (!files.length) return;
+  MLP.busy = true; renderListingPhotos();
+  Promise.all(files.map(function(file) {
+    return new Promise(function(resolve) {
+      if (!/^image\//.test(file.type)) return resolve(null);
+      var r = new FileReader();
+      r.onload = function(ev) {
+        compressImage(ev.target.result, 900, 0.7)
+          .then(function(img) { return img.length > 390000 ? compressImage(img, 700, 0.55) : img; })
+          .then(function(img) { return img.length > 390000 ? compressImage(img, 560, 0.5) : img; })
+          .then(resolve, function() { resolve(null); });
+      };
+      r.onerror = function() { resolve(null); };
+      r.readAsDataURL(file);
+    });
+  })).then(function(imgs) {
+    imgs.forEach(function(img) { if (img && MLP.photos.length < SELL_MAX_PHOTOS) MLP.photos.push(img); });
+    MLP.busy = false; renderListingPhotos();
+  });
+}
+function saveListingPhotos() {
+  if (!MLP.photos.length) { showToast('Keep at least one photo so buyers can see what you sell', 'warn'); return; }
+  MLP.busy = true; renderListingPhotos();
+  trpcMutation('market.updateMyListing', { id: MLP.id, images: MLP.photos.slice(0, SELL_MAX_PHOTOS) })
+    .then(function() {
+      closeListingPhotos();
+      if (typeof afterListingChange === 'function') afterListingChange('Photos saved');
+    })
+    .catch(function(e) { MLP.busy = false; renderListingPhotos(); showToast(e.message, 'error'); });
+}

@@ -445,6 +445,9 @@ const diagnosisSchema = new Schema(
     cropId: Number,
     cropName: String,
     photoUrl: { type: String, required: true },
+    photos: { type: [String], default: undefined }, // all photos of a Scan Plant check (up to 4)
+    details: Schema.Types.Mixed,                     // what the farmer told us (age, symptoms…)
+    report: Schema.Types.Mixed,                      // Zao's structured diagnosis report
     description: String,
     diagnosis: String,
     treatment: String,

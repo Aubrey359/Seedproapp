@@ -25,7 +25,7 @@ const listingPhotos = z
     z.string().refine((s) => isSafeImageDataUrl(s), { message: "Photo must be a JPG, PNG or WebP under ~300 KB" }),
   )
   .min(1, { message: "Please add a photo of what you're selling" })
-  .max(6, { message: "You can add up to 6 photos" });
+  .max(4, { message: "You can add up to 4 photos" });
 
 // The category-specific parts of a listing, shared by create and edit.
 const categoryFields = {
