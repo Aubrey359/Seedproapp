@@ -1870,7 +1870,7 @@ function showPageNow(name) {
   if (name === 'analytics' && typeof renderAnalyticsPage === 'function') { renderAnalyticsPage(); }
   if (name === 'recommendations' && typeof renderRecommendationsPage === 'function') { renderRecommendationsPage(); }
   // Also hidden where it would sit over Zao's message box or form buttons.
-  updateFarmerFeedFab(['shop','search','chat','sell','scan','account','farm','business','prices'].indexOf(name) >= 0);
+  updateFarmerFeedFab(['shop','search','chat','sell','scan','account','farm','business','prices','blog'].indexOf(name) >= 0);
 }
 
 // Hidden on pages with a dense product grid (Shop, and a farmer's own shop
