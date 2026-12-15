@@ -427,13 +427,18 @@
         setDbPill(d.dbConnected);
         if (!d.dbConnected) return setView(dbBanner());
         var rows = (d.orders||[]).map(function(o){
-          return '<tr><td>#'+o.id+'</td><td>listing #'+o.listingId+'</td><td>'+o.quantity+'</td><td>'+ksh(o.totalAmount)+'</td><td>'+esc(o.deliveryMethod||'—')+'</td><td>'+when(o.createdAt)+'</td><td>'+
+          var sub = function(t){ return t ? '<br><span class="muted" style="font-size:11px">'+esc(t)+'</span>' : ''; };
+          var buyer = '<b>'+esc(o.buyerName||('User #'+o.buyerId))+'</b>'+sub(o.buyerPhone)+sub(o.buyerEmail)+sub(o.buyerLocation);
+          var seller = esc(o.farmerName||('User #'+o.farmerId))+sub(o.farmerPhone);
+          var item = '<b>'+esc(o.cropName||('listing #'+o.listingId))+'</b>'+sub('Qty '+o.quantity+(o.unit?' × '+o.unit:'')+(o.notes?' · '+o.notes:''));
+          var paid = o.refundedAt ? '<span class="muted">Refunded</span>' : (o.paidAt ? '✓ '+when(o.paidAt) : '<span class="muted">Not paid</span>');
+          return '<tr><td>#'+o.id+'</td><td>'+buyer+'</td><td>'+item+'</td><td>'+ksh(o.totalAmount)+'</td><td>'+paid+'</td><td>'+seller+'</td><td>'+esc(o.deliveryMethod||'—')+'</td><td>'+when(o.createdAt)+'</td><td>'+
             '<select onchange="setOrderStatus('+o.id+',this.value)">'+
               ['pending','confirmed','in_transit','delivered','cancelled'].map(function(s){return '<option'+(s===o.status?' selected':'')+'>'+s+'</option>';}).join('')+
             '</select></td></tr>';
         }).join('');
-        setView(panel('Orders ('+(d.orders||[]).length+')',
-          table(['ID','Listing','Qty','Total','Delivery','Created','Status'], rows, 7)));
+        setView(panel('Orders ('+(d.orders||[]).length+') · search by name, phone, email or produce',
+          table(['ID','Buyer','Produce','Total','Paid','Seller','Delivery','Created','Status'], rows, 9)));
       });
     }
     function renderPayments(){
@@ -654,7 +659,7 @@
         var rows = all.map(function(o){
           var actions = '';
           if (o.state === 'held' || o.state === 'paused' || o.state === 'due') actions += '<button class="act line" onclick="refundOrder('+o.id+')">Refund buyer</button>';
-          return '<tr><td>#'+o.id+'</td><td><b>'+esc(o.cropName)+'</b></td><td>'+ksh(o.totalAmount)+'</td><td>'+esc(o.farmerName||'')+'<br><span class="muted" style="font-size:11px">'+esc(o.farmerPhone||'')+'</span></td><td>'+esc(o.buyerName||'')+'</td>'+
+          return '<tr><td>#'+o.id+'</td><td><b>'+esc(o.cropName)+'</b></td><td>'+ksh(o.totalAmount)+'</td><td>'+esc(o.farmerName||'')+'<br><span class="muted" style="font-size:11px">'+esc(o.farmerPhone||'')+'</span></td><td>'+esc(o.buyerName||'')+'<br><span class="muted" style="font-size:11px">'+esc(o.buyerPhone||'')+'</span></td>'+
             '<td>'+when(o.paidAt)+'</td><td>'+(o.buyerConfirmedAt ? 'Buyer confirmed '+when(o.buyerConfirmedAt) : (o.deliveredAt ? 'Marked delivered '+when(o.deliveredAt) : statusTag(o.status)))+'</td>'+
             '<td>'+payoutTag(o.state)+(o.payoutRef?'<br><span class="muted" style="font-size:11px">'+esc(o.payoutRef)+'</span>':'')+'</td><td>'+actions+'</td></tr>';
         }).join('');

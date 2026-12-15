@@ -276,8 +276,31 @@ admin.post(
 admin.get(
   "/orders",
   guard(async (c) => {
-    const rows = await orders.find({}).sort({ createdAt: -1 }).limit(300).lean();
-    return c.json({ dbConnected: true, orders: omitMongo(rows) });
+    const rows: any[] = await orders.find({}).sort({ createdAt: -1 }).limit(300).lean();
+    // Who bought and who sold, and what — so the team can see at a glance
+    // (and search) who placed each order.
+    const peopleIds = [...new Set(rows.flatMap((r) => [r.farmerId, r.buyerId]))];
+    const listingIds = [...new Set(rows.map((r) => r.listingId))];
+    const [people, ls] = (await Promise.all([
+      users.find({ id: { $in: peopleIds } }, { id: 1, name: 1, phone: 1, email: 1, location: 1 }).lean(),
+      listings.find({ id: { $in: listingIds } }, { id: 1, cropName: 1, quantityUnit: 1 }).lean(),
+    ])) as [any[], any[]];
+    const pBy = new Map(people.map((p) => [p.id, p]));
+    const lBy = new Map(ls.map((l) => [l.id, l]));
+    return c.json({
+      dbConnected: true,
+      orders: (omitMongo(rows) as any[]).map((o) => {
+        const b: any = pBy.get(o.buyerId) || {};
+        const f: any = pBy.get(o.farmerId) || {};
+        const l: any = lBy.get(o.listingId) || {};
+        return {
+          ...o,
+          cropName: l.cropName ?? null, unit: l.quantityUnit ?? null,
+          buyerName: b.name ?? null, buyerPhone: b.phone ?? null, buyerEmail: b.email ?? null, buyerLocation: b.location ?? null,
+          farmerName: f.name ?? null, farmerPhone: f.phone ?? null,
+        };
+      }),
+    });
   }),
 );
 
