@@ -1636,12 +1636,20 @@ function renderAuthState() {
   var btn = document.getElementById('signInBtn');
   if (!btn) return;
   if (CURRENT_USER) {
-    btn.textContent = '' + (CURRENT_USER.name || CURRENT_USER.phone || CURRENT_USER.email || 'Account');
-    if (CURRENT_USER.avatar) {
-      btn.insertAdjacentHTML('afterbegin', '<img class="hdr-av" src="' + escChat(CURRENT_USER.avatar) + '" alt="" referrerpolicy="no-referrer" onerror="this.remove()">');
-    }
+    // Signed in: a round avatar (photo, or the first letter of the name)
+    // instead of a wide name button, so the header always fits on phones.
+    var who = '' + (CURRENT_USER.name || CURRENT_USER.phone || CURRENT_USER.email || 'Account');
+    var initial = escChat((who.trim().charAt(0) || '?').toUpperCase());
+    btn.classList.add('is-avatar');
+    btn.innerHTML = '<span class="hdr-av-letter" aria-hidden="true">' + initial + '</span>' +
+      (CURRENT_USER.avatar ? '<img class="hdr-av" src="' + escChat(CURRENT_USER.avatar) + '" alt="" referrerpolicy="no-referrer" onerror="this.remove()">' : '');
+    btn.title = who + ' · My Account';
+    btn.setAttribute('aria-label', 'My Account (' + who + ')');
     btn.onclick = function() { showPage('account'); };
   } else {
+    btn.classList.remove('is-avatar');
+    btn.removeAttribute('title');
+    btn.removeAttribute('aria-label');
     btn.textContent = 'Sign In';
     btn.onclick = enterApp;
   }

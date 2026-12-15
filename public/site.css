@@ -2263,7 +2263,7 @@ html[data-theme="dark"] .use-loc-btn { color:#6FF0AE; }
 .ml-live { background:#e6f4ea; color:#0E6B3D; } .ml-wait { background:#fff4d6; color:#8a6d00; }
 .ml-sold { background:#e3f0fd; color:#1565c0; } .ml-off { background:#eef0ee; color:#566; }
 .ml-actions { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }
-.ml-btn { display:inline-flex; align-items:center; gap:5px; height:32px; padding:0 11px; border-radius:8px; border:1.5px solid var(--grey-border); background:#fff; font-family:inherit; font-size:12px; font-weight:800; color:var(--dark, #1a2a1a); cursor:pointer; }
+.ml-btn { display:inline-flex; align-items:center; gap:5px; height:32px; padding:0 11px; border-radius:8px; border:1.5px solid var(--grey-border); background:var(--white); font-family:inherit; font-size:12px; font-weight:800; color:var(--dark, #1a2a1a); cursor:pointer; }
 .ml-btn:hover { border-color:var(--green); }
 .ml-del { color:#c62828; border-color:#f3c7c7; }
 .ml-del:hover { border-color:#c62828; background:#fdeaea; }
@@ -2283,7 +2283,12 @@ html[data-theme="dark"] .use-loc-btn { color:#6FF0AE; }
 .acct-photo-side { flex:1; min-width:0; }
 .acct-photo-btns { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:6px; }
 label.ml-btn { cursor:pointer; }
-.hdr-av { width:22px; height:22px; border-radius:50%; object-fit:cover; margin-right:6px; vertical-align:middle; }
+/* Signed-in header button: a round avatar, same size on every screen */
+#signInBtn.is-avatar { position: relative; flex: none; width: 42px; height: 42px; max-width: none; padding: 0; border-radius: 50%;
+  display: inline-flex; align-items: center; justify-content: center; overflow: hidden; font-size: 17px; font-weight: 900; line-height: 1;
+  box-shadow: 0 0 0 2px var(--white), 0 0 0 4px var(--orange); }
+#signInBtn.is-avatar .hdr-av { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; border-radius: 50%; object-fit: cover; }
+@media (max-width: 480px) { #signInBtn.is-avatar { width: 38px; height: 38px; font-size: 16px; } }
 
 /* Sell form: required photo */
 #sellPhotoGroup.needs-photo .scan-attach { border-color:#c62828; background:#fdeaea; }
