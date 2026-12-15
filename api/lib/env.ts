@@ -25,8 +25,10 @@ export const env = {
   // MongoDB Atlas connection string (mongodb+srv://…)
   mongoUri:     optional("MONGODB_URI"),
 
-  // Admin dashboard access key (set ADMIN_KEY in .env for production)
-  adminKey:     optional("ADMIN_KEY") || "shamba-admin-2026",
+  // Admin dashboard access key. Must be set in Render (ADMIN_KEY); with no
+  // key set, key sign-in to the admin panel is off (Google sign-in with an
+  // ADMIN_EMAILS address still works). There is no built-in default.
+  adminKey:     optional("ADMIN_KEY"),
   // Emails allowed into the admin panel via "Sign in with Google"
   // (comma-separated). Kept in the environment, not in the code.
   adminEmails: (optional("ADMIN_EMAILS") || "").split(",").map((e) => e.trim().toLowerCase()).filter(Boolean),

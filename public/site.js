@@ -726,13 +726,13 @@ function saveCart() {
    VERIFIED_SELLER_ORDER_THRESHOLD server-side). The 16-point outline is a
    computed polygon (8 outer/8 inner vertices, alternating r=10.5/9.0 from
    center 12,12), not a hand-drawn curve — exact trig, not eyeballed. */
-var VERIFIED_BADGE_SVG = '<svg viewBox="0 0 24 24"><defs><linearGradient id="vbg" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#4AF0A0"/><stop offset="100%" stop-color="#16A863"/></linearGradient></defs><polygon points="12,1.5 15.44,3.69 19.42,4.58 20.32,8.56 22.5,12 20.32,15.44 19.42,19.42 15.44,20.32 12,22.5 8.56,20.32 4.58,19.42 3.69,15.44 1.5,12 3.69,8.56 4.58,4.58 8.56,3.69" fill="url(#vbg)"/><path d="M5 13l5 5L19 7" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+var VERIFIED_BADGE_SVG = '<svg viewBox="0 0 24 24"><polygon points="12,1.5 15.44,3.69 19.42,4.58 20.32,8.56 22.5,12 20.32,15.44 19.42,19.42 15.44,20.32 12,22.5 8.56,20.32 4.58,19.42 3.69,15.44 1.5,12 3.69,8.56 4.58,4.58 8.56,3.69" fill="url(#vbg)"/><path d="M5 13l5 5L19 7" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
 /* Zao's fallback avatar — a friendly sprout character (stem + two leaves
    growing into a simple smiling face), shown only if her real photo
    (/images/zao-avatar.jpg) ever fails to load — see ZAO_AVATAR_HTML
    below. Self-contained SVG, no external image asset. */
-var ZAO_AVATAR_SVG = '<svg viewBox="0 0 40 40"><defs><linearGradient id="zaoAv" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#4AF0A0"/><stop offset="100%" stop-color="#16A863"/></linearGradient></defs><circle cx="20" cy="20" r="20" fill="url(#zaoAv)"/><path d="M20 30V18" stroke="#fff" stroke-width="2.2" stroke-linecap="round" fill="none"/><path d="M20 18c0-5-4-8-9-8 0 5 4 8 9 8z" fill="#fff"/><path d="M20 18c0-5 4-8 9-8 0 5-4 8-9 8z" fill="#fff" opacity=".82"/><circle cx="16.5" cy="27" r="1.4" fill="#0E6B3D"/><circle cx="23.5" cy="27" r="1.4" fill="#0E6B3D"/><path d="M17 30.2c1.2 1.1 4.8 1.1 6 0" stroke="#0E6B3D" stroke-width="1.4" stroke-linecap="round" fill="none"/></svg>';
+var ZAO_AVATAR_SVG = '<svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="20" fill="url(#zaoAv)"/><path d="M20 30V18" stroke="#fff" stroke-width="2.2" stroke-linecap="round" fill="none"/><path d="M20 18c0-5-4-8-9-8 0 5 4 8 9 8z" fill="#fff"/><path d="M20 18c0-5 4-8 9-8 0 5-4 8-9 8z" fill="#fff" opacity=".82"/><circle cx="16.5" cy="27" r="1.4" fill="#0E6B3D"/><circle cx="23.5" cy="27" r="1.4" fill="#0E6B3D"/><path d="M17 30.2c1.2 1.1 4.8 1.1 6 0" stroke="#0E6B3D" stroke-width="1.4" stroke-linecap="round" fill="none"/></svg>';
 
 var ZAO_AVATAR_HTML = '<img src="/images/zao-avatar.jpg" alt="Zao" onerror="this.outerHTML=ZAO_AVATAR_SVG;" />';
 
@@ -841,7 +841,7 @@ function quickAdd(id) { addToCart({stopPropagation:function(){}}, id); }
 // feel, then reverts if the server call fails. Favorites feed AI
 // Recommendations and the Uliza Zao chat, not just a "saved" list.
 function toggleFavoriteBtn(btn) {
-  if (!CURRENT_USER) { showToast('Please sign in first', 'info'); return; }
+  if (!CURRENT_USER) { askSignIn(); return; }
   var id = Number(btn.dataset.listingId);
   var p = PRODUCTS.find(function(x){return x.id===id;});
   var next = !(p && p.fav);
@@ -954,11 +954,16 @@ function toggleCart() {
   document.getElementById('cartDrawer').classList.toggle('open');
 }
 
+// Signed-out visitor tried something that needs an account: open the
+// sign-in sheet straight away (a toast alone left them stuck).
+function askSignIn() {
+  if (typeof enterApp === 'function') enterApp();
+}
+
 function checkout() {
   if (!cart.length) { showToast('Your cart is empty', 'info'); return; }
   if (!CURRENT_USER) {
-    showToast('Please sign in to complete checkout', 'info');
-    enterApp();
+    askSignIn();
     return;
   }
   toggleCart();
@@ -2388,7 +2393,7 @@ function afmDistanceMeters(a, b) {
 }
 
 function openAddFarmModal() {
-  if (!CURRENT_USER) { showToast('Please sign in first', 'info'); return; }
+  if (!CURRENT_USER) { askSignIn(); return; }
   document.getElementById('addFarmOverlay').classList.add('open');
   document.getElementById('addFarmModal').classList.add('open');
   afmGoToIntro();
@@ -2721,7 +2726,7 @@ function renderPricesPage() {
     })
     .catch(function() {
       var rowsEl = document.getElementById('priceRows');
-      if (rowsEl) rowsEl.innerHTML = '<div class="price-row"><div class="price-crop-name">Couldn\'t load prices right now.</div></div>';
+      if (rowsEl) rowsEl.innerHTML = '<div class="price-empty">Couldn\'t load prices right now.</div>';
     });
   loadAlertCropOptions();
   loadMyAlerts();
@@ -2735,13 +2740,13 @@ function onPriceTownChange(town) {
 function loadPricesForTown() {
   var rowsEl = document.getElementById('priceRows');
   if (!PRICES_TOWN) {
-    if (rowsEl) rowsEl.innerHTML = '<div class="price-row"><div class="price-crop-name">No prices from the last 7 days yet. Check back soon.</div></div>';
+    if (rowsEl) rowsEl.innerHTML = '<div class="price-empty">No prices from the last 7 days yet. Check back soon.</div>';
     PRICES_DATA = []; renderPriceTip();
     var upd = document.getElementById('priceUpdatedText');
     if (upd) upd.textContent = 'No recent prices yet';
     return;
   }
-  if (rowsEl) rowsEl.innerHTML = '<div class="price-row"><div class="price-crop-name">Loading prices…</div></div>';
+  if (rowsEl) rowsEl.innerHTML = ssLoadingHTML('Loading prices…');
   fetch('/api/trpc/prices.getByTown?input=' + encodeURIComponent(JSON.stringify({ json: { town: PRICES_TOWN } })))
     .then(function(r){ return r.json(); })
     .then(function(d) {
@@ -2751,7 +2756,7 @@ function loadPricesForTown() {
       renderPriceUpdatedText();
     })
     .catch(function() {
-      if (rowsEl) rowsEl.innerHTML = '<div class="price-row"><div class="price-crop-name">Couldn\'t load prices right now.</div></div>';
+      if (rowsEl) rowsEl.innerHTML = '<div class="price-empty">Couldn\'t load prices right now.</div>';
     });
 }
 
@@ -2770,7 +2775,7 @@ function renderPriceRows() {
   var rowsEl = document.getElementById('priceRows');
   if (!rowsEl) return;
   var rows = PRICES_CAT === 'all' ? PRICES_DATA : PRICES_DATA.filter(function(p){ return cropMeta(p.cropName).cat === PRICES_CAT; });
-  if (!rows.length) { rowsEl.innerHTML = '<div class="price-row"><div class="price-crop-name">No prices in this category yet.</div></div>'; return; }
+  if (!rows.length) { rowsEl.innerHTML = '<div class="price-empty">No prices in this category yet.</div>'; return; }
   rowsEl.innerHTML = rows.map(function(p) {
     var meta = cropMeta(p.cropName);
     return '<div class="price-row">' +
@@ -2831,7 +2836,7 @@ function loadAlertCropOptions() {
 }
 
 function submitPriceAlert() {
-  if (!CURRENT_USER) { showToast('Please sign in first', 'info'); return; }
+  if (!CURRENT_USER) { askSignIn(); return; }
   var cropName = (document.getElementById('alertCrop')||{}).value;
   var condition = (document.getElementById('alertCondition')||{}).value;
   var targetPrice = Number((document.getElementById('alertPrice')||{}).value);

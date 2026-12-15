@@ -824,7 +824,8 @@ export const marketRouter = createRouter({
         deliveryMethod: r.deliveryMethod,
         status: r.status,
         counterpartyId,
-        counterpartyName: (!isFarmer && biz?.name) || counterparty?.name || "Unknown",
+        // No name on the account (e.g. signed up by phone): show the phone number.
+        counterpartyName: (!isFarmer && biz?.name) || counterparty?.name || counterparty?.phone || "Name not set",
         counterpartyPhone: counterparty?.phone ?? null,
         hasReviewed: reviewedOrderIds.has(r.id),
         createdAt: r.createdAt,

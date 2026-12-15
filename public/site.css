@@ -3085,3 +3085,14 @@ button.ss-busy::before { content: ""; display: inline-block; flex: none; width: 
   html.ss-js .prod-photo, html.ss-js .blog-photo, html.ss-js .farmer-photo, html.ss-js .fp-photo,
   html.ss-js .sr-img img, html.ss-js .ss-thumb img { transition: none; }
 }
+
+/* Live Prices: empty / error message across the whole table */
+.price-empty { padding: 22px 16px; text-align: center; color: var(--grey-text); font-size: 13.5px; font-weight: 700; line-height: 1.5; }
+
+/* Phones: pop-up messages at the top, clear of the bottom bar and the
+   cart's checkout button */
+@media (max-width: 768px) {
+  .toast { bottom: auto; top: calc(12px + env(safe-area-inset-top, 0px)); transform: translateX(-50%) translateY(-140%);
+    max-width: calc(100vw - 24px); white-space: normal; text-align: center; }
+  .toast.show { transform: translateX(-50%) translateY(0); }
+}
