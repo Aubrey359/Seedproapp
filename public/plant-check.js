@@ -200,8 +200,10 @@ function pcQuality(dataUrl, size) {
 
 /* ── Send ── */
 function pcDetails() {
-  var crop = document.getElementById('cropSelect').value;
+  var crop = typeof cpValue === 'function' ? cpValue('cropSelect') : document.getElementById('cropSelect').value;
   if (crop === '__other') crop = document.getElementById('pcCropOther').value.trim();
+  var variety = typeof cpVariety === 'function' ? cpVariety('cropSelect') : '';
+  if (crop && variety) crop = (crop + ' (' + variety + ')').slice(0, 60);
   var d = {
     plantAge: document.getElementById('pcAge').value.trim() || undefined,
     affectedParts: Object.keys(PC.parts),
@@ -425,7 +427,7 @@ function pcAgain(keep) {
     PC.parts = {}; PC.symptoms = {};
     document.querySelectorAll('#pcForm .pc-chip.on').forEach(function(b) { b.classList.remove('on'); b.setAttribute('aria-pressed', 'false'); });
     ['pcAge', 'pcOtherSymptoms', 'pcCropOther'].forEach(function(id) { document.getElementById(id).value = ''; });
-    document.getElementById('cropSelect').value = '';
+    if (typeof cpReset === 'function') cpReset('cropSelect'); else document.getElementById('cropSelect').value = '';
     document.getElementById('pcStarted').value = '';
     document.getElementById('pcCropOther').style.display = 'none';
   }

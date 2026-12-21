@@ -408,6 +408,7 @@ const plantingSchema = new Schema(
     farmerId: { type: Number, required: true },
     cropId: { type: Number, required: true },
     cropName: { type: String, required: true },
+    variety: String,
     plantingDate: { type: Date, required: true },
     location: String,
     // Lets My Farm turn a per-acre fertilizer rate into "buy this many kg/

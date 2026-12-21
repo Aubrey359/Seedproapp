@@ -283,7 +283,7 @@
   </div>
   <div class="nav-bottom">
     <button class="nav-link active" id="nl-home" onclick="showPage('home')"><svg class="nav-link-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12l9-9 9 9"/><path d="M5 10v10a1 1 0 001 1h4v-6h4v6h4a1 1 0 001-1V10"/></svg>Home</button>
-    <button class="nav-link" id="nl-chat" onclick="showPage('chat')"><svg class="nav-link-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l1.6 5.4L19 9l-5.4 1.6L12 16l-1.6-5.4L5 9l5.4-1.6L12 2z"/><circle cx="18.5" cy="17" r="1.3" fill="currentColor" stroke="none"/></svg>Ask AI</button>
+    <button class="nav-link" id="nl-chat" onclick="showPage('chat')"><svg class="nav-link-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l1.6 5.4L19 9l-5.4 1.6L12 16l-1.6-5.4L5 9l5.4-1.6L12 2z"/><circle cx="18.5" cy="17" r="1.3" fill="currentColor" stroke="none"/></svg>Ask Zao</button>
     <button class="nav-link" id="nl-shop" onclick="showPage('shop')"><svg class="nav-link-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 7h12l1.2 13.2a1 1 0 01-1 1.8H5.8a1 1 0 01-1-1.8L6 7z"/><path d="M9 10V6a3 3 0 016 0v4"/></svg>Shop</button>
     <button class="nav-link" id="nl-farmers" onclick="showPage('farmers')"><svg class="nav-link-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 20c0-3.5 2.5-6 5.5-6s5.5 2.5 5.5 6"/><circle cx="17" cy="9" r="2.6"/><path d="M15.5 20c.3-2.8 2-5 4.5-5.2"/></svg>Farmer Next Door</button>
     <button class="nav-link" id="nl-blog" onclick="showPage('blog')"><svg class="nav-link-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3h7l4 4v13a1 1 0 01-1 1H7a1 1 0 01-1-1V4a1 1 0 011-1z"/><path d="M14 3v4h4"/><path d="M9 12h6M9 15.5h6M9 8.5h2"/></svg>Blog</button>
@@ -690,13 +690,15 @@
       <div class="farm-log-title"><svg class=ic aria-hidden=true><use href=#i-plus></use></svg> Log a New Planting</div>
       <div class="form-group">
         <label>Crop</label>
-        <select id="farmCropSelect">
+        <select id="farmCropSelect" data-crop-picker="farm" data-other="farmCropOther" data-variety="farmVariety" data-chips="farmVarChips">
           <option value="">Choose crop…</option>
-          <option>Tomato</option><option>Maize</option><option>Potato</option><option>Beans</option>
-          <option>Avocado</option><option>Coffee</option><option>Tea</option><option>Onion</option>
-          <option>Sukuma Wiki</option><option>Sweet Potato</option><option>Cabbage</option>
-          <option>Banana</option><option>Mango</option><option>Pineapple</option><option>French Beans</option>
         </select>
+        <input type="text" id="farmCropOther" maxlength="60" placeholder="Type the crop, e.g. Cassava" style="display:none;margin-top:8px" />
+      </div>
+      <div class="form-group" data-variety-wrap style="display:none">
+        <label>Variety (optional)</label>
+        <input type="text" id="farmVariety" maxlength="60" placeholder="e.g. Zara F1, Hass" />
+        <div class="var-chips" id="farmVarChips" style="display:none"></div>
       </div>
       <div class="form-group">
         <label>Planting Date</label>
@@ -1237,16 +1239,15 @@
       <div class="form-row">
         <div class="form-group">
           <label for="cropSelect">Crop</label>
-          <select id="cropSelect" onchange="pcCropChanged()">
+          <select id="cropSelect" data-crop-picker="check" data-placeholder="Not sure? Zao will identify it" data-other="pcCropOther" data-variety="pcVariety" data-chips="pcVarChips">
             <option value="">Not sure? Zao will identify it</option>
-            <option>Tomato</option><option>Maize</option><option>Beans</option><option>Potato</option>
-            <option>Sukuma Wiki</option><option>Cabbage</option><option>Onion</option><option>Kale</option>
-            <option>Avocado</option><option>Banana</option><option>Mango</option><option>Coffee</option>
-            <option>Tea</option><option>Sweet Potato</option><option>French Beans</option><option>Pineapple</option>
-            <option>Capsicum</option><option>Watermelon</option><option>Passion Fruit</option><option>Spinach</option>
-            <option value="__other">Other…</option>
           </select>
           <input type="text" id="pcCropOther" maxlength="60" placeholder="Type the crop, e.g. Cassava" style="display:none;margin-top:8px" />
+          <div data-variety-wrap style="display:none;margin-top:10px">
+            <label for="pcVariety" style="font-size:12.5px">Variety <span class="opt">(optional)</span></label>
+            <input type="text" id="pcVariety" maxlength="60" placeholder="e.g. Zara F1" />
+            <div class="var-chips" id="pcVarChips" style="display:none"></div>
+          </div>
         </div>
         <div class="form-group">
           <label for="pcAge">Plant age</label>
@@ -1641,7 +1642,7 @@
     <button onclick="moreGo('prices')"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/></svg></span>Prices</button>
     <button onclick="moreGo('scan')"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8V6a2 2 0 012-2h2"/><path d="M16 4h2a2 2 0 012 2v2"/><path d="M20 16v2a2 2 0 01-2 2h-2"/><path d="M8 20H6a2 2 0 01-2-2v-2"/><circle cx="12" cy="12" r="3"/></svg></span>Scan Plant</button>
     <button onclick="moreGo('farm')"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21V4"/><path d="M12 6l-3-2M12 6l3-2M12 10l-3-2M12 10l3-2M12 14l-3-2M12 14l3-2"/></svg></span>My Farm</button>
-    <button onclick="moreGo('chat')"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l1.6 5.4L19 9l-5.4 1.6L12 16l-1.6-5.4L5 9l5.4-1.6L12 2z"/><circle cx="18.5" cy="17" r="1.3" fill="currentColor" stroke="none"/></svg></span>Ask AI</button>
+    <button onclick="moreGo('chat')"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l1.6 5.4L19 9l-5.4 1.6L12 16l-1.6-5.4L5 9l5.4-1.6L12 2z"/><circle cx="18.5" cy="17" r="1.3" fill="currentColor" stroke="none"/></svg></span>Ask Zao</button>
     <button onclick="moreGo('blog')"><span><svg class=ic aria-hidden=true><use href=#i-newspaper></use></svg></span>Blog</button>
     <button onclick="moreGo('account')"><span><svg class=ic aria-hidden=true><use href=#i-user></use></svg></span>My Account</button>
     <button onclick="moreGo('business')"><span><svg class=ic aria-hidden=true><use href=#i-store></use></svg></span>Business</button>
@@ -1652,7 +1653,7 @@
 </div>
 
 <!-- FARMER UPDATES FLOATING ICON — persistent quick access to the public
-     farmer feed from any page, since (unlike Ask AI) it has no nav slot. -->
+     farmer feed from any page, since (unlike Ask Zao) it has no nav slot. -->
 <button class="chat-fab" id="farmerFeedFab" onclick="openFarmerFeedFab()" aria-label="Farmer Updates" title="Farmer Updates">
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
 </button>
@@ -2039,6 +2040,7 @@ document.addEventListener('DOMContentLoaded', function() {
 });
 </script>
 <script src="/listing-form.js?v=20261215b"></script>
+<script src="/crop-picker.js?v=20261215b"></script>
 <script src="/zao.js?v=20261215b"></script>
 <script src="/business.js?v=20261215b"></script>
 <script src="/plant-check.js?v=20261215b"></script>

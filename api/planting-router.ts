@@ -42,6 +42,7 @@ async function enrichPlanting(p: any) {
   return {
     id: p.id,
     cropName: p.cropName,
+    variety: p.variety ?? null,
     plantingDate: p.plantingDate,
     location: p.location ?? null,
     farmSizeAcres: p.farmSizeAcres ?? null,
@@ -77,6 +78,7 @@ export const plantingRouter = createRouter({
           return !isNaN(t) && t <= Date.now() + 24 * 60 * 60 * 1000;
         }, { message: "Planting date must be a valid date that isn't in the future" }),
         location: z.string().optional(),
+        variety: z.string().trim().max(60).optional(),
         farmSizeAcres: z.number().positive().max(10_000).optional(),
       }),
     )
@@ -88,6 +90,7 @@ export const plantingRouter = createRouter({
         farmerId: ctx.user.id,
         cropId: crop?.id ?? 0,
         cropName: input.cropName,
+        variety: input.variety || null,
         plantingDate: new Date(input.plantingDate),
         location: input.location ?? null,
         farmSizeAcres: input.farmSizeAcres ?? null,

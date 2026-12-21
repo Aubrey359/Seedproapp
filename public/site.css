@@ -3096,3 +3096,4 @@ button.ss-busy::before { content: ""; display: inline-block; flex: none; width: 
     max-width: calc(100vw - 24px); white-space: normal; text-align: center; }
   .toast.show { transform: translateX(-50%) translateY(0); }
 }
+.farm-crop-var { font-weight: 700; color: var(--grey-text); font-size: .85em; }

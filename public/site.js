@@ -1862,7 +1862,7 @@ function plantingCardHTML(p) {
   var sizeText = p.farmSizeAcres ? (' · ' + p.farmSizeAcres + ' acre' + (p.farmSizeAcres === 1 ? '' : 's')) : '';
   var body;
   if (!p.hasGuideContent) {
-    body = '<div class="farm-no-guide"><svg class=ic aria-hidden=true><use href=#i-clipboard-list></use></svg> Detailed day-by-day guidance for ' + escChat(p.cropName) + ' is coming soon. In the meantime, try Ask AI for general advice.</div>';
+    body = '<div class="farm-no-guide"><svg class=ic aria-hidden=true><use href=#i-clipboard-list></use></svg> Detailed day-by-day guidance for ' + escChat(p.cropName) + ' is coming soon. In the meantime, try Ask Zao for general advice.</div>';
   } else {
     var allTasks = p.currentTasks.concat(p.upcomingTasks);
     var canCalculate = allTasks.some(function(t){ return t.hasRate; });
@@ -1886,7 +1886,7 @@ function plantingCardHTML(p) {
   return '<div class="farm-planting-card">' +
     '<div class="farm-planting-top">' +
       '<div class="farm-planting-crop"><span class="farm-crop-emoji">' + meta.emoji + '</span>' +
-        '<div><div class="farm-crop-name">' + escChat(p.cropName) + '</div>' +
+        '<div><div class="farm-crop-name">' + escChat(p.cropName) + (p.variety ? ' <span class="farm-crop-var">· ' + escChat(p.variety) + '</span>' : '') + '</div>' +
         '<div class="farm-crop-sub">Planted ' + dateStr + ' · Day ' + p.daysSincePlanting + (p.location ? ' · ' + escChat(p.location) : '') + sizeText + '</div></div>' +
       '</div>' +
     '</div>' +
@@ -1972,13 +1972,15 @@ function renderFarmPage() {
 }
 
 function submitPlanting() {
-  var crop = (document.getElementById('farmCropSelect')||{}).value || '';
+  var crop = typeof cpValue === 'function' ? cpValue('farmCropSelect') : ((document.getElementById('farmCropSelect')||{}).value || '');
+  var variety = typeof cpVariety === 'function' ? cpVariety('farmCropSelect') : '';
   var date = (document.getElementById('farmPlantDate')||{}).value || '';
   var location = (document.getElementById('farmPlantLocation')||{}).value || '';
   var size = parseFloat((document.getElementById('farmPlantSize')||{}).value || '');
-  if (!crop) { showToast('Please select a crop', 'warn'); return; }
+  if (!crop || crop === '__other') { showToast('Please choose or type a crop', 'warn'); return; }
   if (!date) { showToast('Please pick a planting date', 'warn'); return; }
   var payload = { cropName: crop, plantingDate: new Date(date).toISOString(), location: location.trim() || undefined };
+  if (variety) payload.variety = variety;
   if (size > 0) payload.farmSizeAcres = size;
   fetch('/api/trpc/planting.create', {
     method: 'POST',
@@ -1989,7 +1991,7 @@ function submitPlanting() {
   .then(function(data) {
     if (data.error) throw new Error(trpcErrorMessage(data.error) || 'Could not log this planting');
     showToast('Planting logged!', 'success');
-    document.getElementById('farmCropSelect').value = '';
+    if (typeof cpReset === 'function') cpReset('farmCropSelect'); else document.getElementById('farmCropSelect').value = '';
     document.getElementById('farmPlantLocation').value = '';
     document.getElementById('farmPlantSize').value = '';
     renderFarmPage();
