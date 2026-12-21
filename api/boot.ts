@@ -10,6 +10,7 @@ import { Paths } from "@contracts/constants";
 import { mpesaPayments, paypalPayments, pesapalPayments, orders, users } from "@db/schema";
 import { connectDb } from "./lib/db";
 import { decodeImageDataUrl } from "./lib/avatar";
+import { registerSharePages } from "./lib/share-pages";
 import adminRouter from "./admin-router";
 import whatsappRouter from "./whatsapp-router";
 import { zaoChatHandler } from "./zao-chat";
@@ -307,6 +308,9 @@ app.route("/api/admin", adminRouter);
 // WhatsApp bot webhook + simulator
 app.route("/api/whatsapp", whatsappRouter);
 
+// Listing photos, shareable listing pages (/l/<id>) and the sitemap.
+registerSharePages(app);
+
 app.all("/api/*", (c) => c.json({ error: "Not Found" }, 404));
 
 export default app;
@@ -327,6 +331,16 @@ if (env.isProduction || process.env.PORT) {
   const dedupe = () => connectDb().then(() => removeDuplicateListings()).catch((err) => console.error("[dedupe]", err));
   setTimeout(dedupe, 30_000);
   setInterval(dedupe, 6 * 60 * 60 * 1000);
+
+  // Ask buyers to rate orders delivered in the last 3 days that haven't
+  // been asked yet (e.g. delivered before this feature, or a missed send).
+  const { askBuyerForReview } = await import("./lib/buyer-alerts");
+  const askReviews = () => connectDb()
+    .then(() => orders.find({ status: "delivered", reviewAskedAt: { $exists: false }, deliveredAt: { $gte: new Date(Date.now() - 3 * 864e5) } }, { id: 1 }).limit(200).lean())
+    .then(async (rows: any[]) => { for (const o of rows) await askBuyerForReview(o.id); })
+    .catch((err) => console.error("[reviews]", err));
+  setTimeout(askReviews, 60_000);
+  setInterval(askReviews, 3 * 60 * 60 * 1000);
 
   const port = parseInt(process.env.PORT || "3000");
   serve({ fetch: app.fetch, port }, () => {

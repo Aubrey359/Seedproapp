@@ -236,10 +236,44 @@ const listingSchema = new Schema(
     businessId: { type: Number, index: true },
     branchId: Number,
     createdBy: Number,
+    views: { type: Number, default: 0 }, // different people who opened it
   },
   { timestamps: true, toJSON },
 );
 export const listings = model("Listing", listingSchema);
+
+// One row per person (or browser) per listing per day they opened it, so
+// sellers see real interest: unique views in total and this week.
+const listingViewSchema = new Schema(
+  {
+    listingId: { type: Number, required: true, index: true },
+    viewerKey: { type: String, required: true },
+    day: { type: String, required: true }, // YYYY-MM-DD
+  },
+  { timestamps: true },
+);
+listingViewSchema.index({ listingId: 1, viewerKey: 1, day: 1 }, { unique: true });
+export const listingViews = model("ListingView", listingViewSchema);
+
+// "Tell me when <crop> is listed near me." Location is rounded to about
+// 1 km before it is stored.
+const cropAlertSchema = new Schema(
+  {
+    id: { type: Number, unique: true, index: true },
+    userId: { type: Number, required: true, index: true },
+    crop: { type: String, required: true },   // as typed, e.g. "Avocado"
+    cropKey: { type: String, required: true, index: true }, // lower-case
+    county: String,
+    lat: Number,
+    lng: Number,
+    radiusKm: { type: Number, default: 25 }, // 0 = anywhere in Kenya
+    active: { type: Boolean, default: true },
+    lastSentAt: Date,
+    sentCount: { type: Number, default: 0 },
+  },
+  { timestamps: true, toJSON },
+);
+export const cropAlerts = model("CropAlert", cropAlertSchema);
 
 // ─── Marketplace search log ───
 // One row per normalised search phrase that found real listings, so the
@@ -289,6 +323,7 @@ const orderSchema = new Schema(
     // buyer confirms delivery (or 24 hours pass after the farmer marks it
     // delivered without a complaint); then the team pays the farmer and
     // records it here. An open dispute on the order pauses the payout.
+    reviewAskedAt: Date,     // buyer was asked to rate the seller
     paidAt: Date,            // payment provider confirmed the buyer's payment
     farmerAlertedAt: Date,   // farmer was sent the "new paid order" WhatsApp/push
     deliveredAt: Date,       // farmer marked it delivered

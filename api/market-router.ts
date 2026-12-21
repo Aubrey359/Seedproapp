@@ -5,6 +5,9 @@ import { listings, orders, crops, users, ratings, disputes, nextSeq, omitMongo, 
 import { CURRENCY } from "@contracts/kenya";
 import { normalizeKenyanPhone, isKenyanMobile } from "./lib/identity";
 import { alertBuyersOfListing } from "./whatsapp/notify";
+import { askBuyerForReview } from "./lib/buyer-alerts";
+import { listingViews, cropAlerts } from "@db/schema";
+import { createHash } from "crypto";
 import { isPremiumActive } from "./lib/premium";
 import { initialListingStatus } from "./lib/listing-review";
 import { requireSellerTerms } from "./lib/seller-terms";
@@ -22,6 +25,14 @@ import { clientIp } from "./lib/payment-guard";
 // Per-user limits so one account can't flood the marketplace.
 // Every listing needs one real photo of the produce (a small JPEG/PNG/WebP
 // the browser has already shrunk). Buyers don't trust listings without one.
+// When editing, photos the listing already has may come back as their
+// /api/listing-photo links; those are swapped for the stored photo.
+const editPhotos = z
+  .array(z.string().refine((s) => OWN_PHOTO_RE.test(s) || isSafeImageDataUrl(s), { message: "Photo must be a JPG, PNG or WebP under ~300 KB" }))
+  .min(1, { message: "Please add a photo of what you're selling" })
+  .max(4, { message: "You can add up to 4 photos" });
+const OWN_PHOTO_RE = /^\/api\/listing-photo\/\d+\/\d(\?.*)?$/;
+
 const listingPhotos = z
   .array(
     z.string().refine((s) => isSafeImageDataUrl(s), { message: "Photo must be a JPG, PNG or WebP under ~300 KB" }),
@@ -89,6 +100,17 @@ function limit(key: string, max: number, windowMs: number, what: string) {
 // confirmed enough real deliveries (see lib/payouts.ts).
 
 // Attach farmer info to a listing row (replaces the old SQL leftJoin on users).
+// Listing photos are stored as data URLs but sent to browsers as normal
+// image links (/api/listing-photo/<id>/<n>), which phones can cache. The
+// ?v= changes whenever the listing is edited.
+export function photoUrls(r: any): string[] {
+  const v = new Date(r.updatedAt || r.createdAt || 0).getTime();
+  return (r.images ?? []).map((s: string, i: number) =>
+    typeof s === "string" && s.startsWith("data:") ? `/api/listing-photo/${r.id}/${i}?v=${v}` : s,
+  );
+}
+const OWN_PHOTO = /^\/api\/listing-photo\/(\d+)\/(\d)(\?.*)?$/;
+
 function withFarmer(r: any, f: any, extra: "card" | "detail", biz?: any) {
   const base = {
     id: r.id,
@@ -104,7 +126,7 @@ function withFarmer(r: any, f: any, extra: "card" | "detail", biz?: any) {
     expectedPrice: r.expectedPrice,
     currency: r.currency,
     description: r.description ?? null,
-    images: r.images ?? [],
+    images: photoUrls(r),
     status: r.status,
     categorySlug: r.categorySlug || "produce",
     subcategorySlug: r.subcategorySlug || null,
@@ -670,8 +692,96 @@ export const marketRouter = createRouter({
     const ids = await sellerIdsFor(ctx.user.id, "listings");
     const rows: any[] = await listings.find({ farmerId: { $in: ids }, status: { $ne: "removed" } }).sort({ createdAt: -1 }).lean();
     const bizBy = await businessesByOwner(ids.filter((i) => i !== ctx.user.id).concat(ctx.user.id));
-    return omitMongo(rows).map((r: any) => ({ ...r, businessName: bizBy.get(r.farmerId)?.name ?? null }));
+    // Interest in each listing: different people who opened it (all time
+    // and the last 7 days) and how many saved it.
+    const listingIds = rows.map((r) => r.id);
+    const weekAgo = new Date(Date.now() - 7 * 864e5);
+    const [weekRows, saveRows]: any[] = await Promise.all([
+      listingViews.aggregate([
+        { $match: { listingId: { $in: listingIds }, createdAt: { $gte: weekAgo } } },
+        { $group: { _id: { l: "$listingId", v: "$viewerKey" } } },
+        { $group: { _id: "$_id.l", n: { $sum: 1 } } },
+      ]),
+      users.aggregate([
+        { $match: { favoriteListingIds: { $in: listingIds } } },
+        { $unwind: "$favoriteListingIds" },
+        { $match: { favoriteListingIds: { $in: listingIds } } },
+        { $group: { _id: "$favoriteListingIds", n: { $sum: 1 } } },
+      ]),
+    ]);
+    const week = new Map(weekRows.map((x: any) => [x._id, x.n]));
+    const saves = new Map(saveRows.map((x: any) => [x._id, x.n]));
+    return omitMongo(rows).map((r: any) => ({
+      ...r,
+      images: photoUrls(r),
+      businessName: bizBy.get(r.farmerId)?.name ?? null,
+      stats: { views: r.views ?? 0, viewsWeek: week.get(r.id) ?? 0, saves: saves.get(r.id) ?? 0 },
+    }));
   }),
+
+  // Counts a view when someone opens a listing (once per person per day;
+  // the seller's own views don't count).
+  recordView: publicQuery
+    .input(z.object({ listingId: z.number().int().positive() }))
+    .mutation(async ({ ctx, input }) => {
+      const ip = clientIp(ctx.req) || "unknown";
+      if (!checkRateLimit(`view:${ip}`, 300, 60 * 60 * 1000)) return { ok: false };
+      const l: any = await listings.findOne({ id: input.listingId, status: "active" }, { id: 1, farmerId: 1 }).lean();
+      if (!l) return { ok: false };
+      if (ctx.user && (ctx.user.id === l.farmerId)) return { ok: true };
+      const ua = ctx.req.headers.get("user-agent") || "";
+      const viewerKey = ctx.user ? `u${ctx.user.id}` : "g" + createHash("sha256").update(ip + "|" + ua).digest("hex").slice(0, 20);
+      const day = new Date().toISOString().slice(0, 10);
+      const seenBefore = await listingViews.exists({ listingId: l.id, viewerKey });
+      try {
+        await listingViews.create({ listingId: l.id, viewerKey, day });
+      } catch { return { ok: true }; } // already counted today
+      if (!seenBefore) await listings.updateOne({ id: l.id }, { $inc: { views: 1 } });
+      return { ok: true };
+    }),
+
+  // ─── Crop alerts: "tell me when <crop> is listed near me" ───
+  myCropAlerts: authedQuery.query(async ({ ctx }) => {
+    const rows = await cropAlerts.find({ userId: ctx.user.id, active: true }).sort({ createdAt: -1 }).lean();
+    return rows.map((a: any) => ({ id: a.id, crop: a.crop, county: a.county ?? null, radiusKm: a.radiusKm ?? 0, sentCount: a.sentCount ?? 0, nearMe: a.lat != null }));
+  }),
+
+  addCropAlert: authedQuery
+    .input(z.object({
+      crop: z.string().trim().min(2).max(40),
+      county: z.string().trim().max(40).optional(),
+      lat: z.number().min(-5).max(5.5).optional(),
+      lng: z.number().min(33.5).max(42.5).optional(),
+      radiusKm: z.number().int().min(0).max(500),
+    }))
+    .mutation(async ({ ctx, input }) => {
+      if (!checkRateLimit(`crop-alert:${ctx.user.id}`, 30, 60 * 60 * 1000)) {
+        throw new TRPCError({ code: "TOO_MANY_REQUESTS", message: "Please wait a little before adding more alerts." });
+      }
+      const count = await cropAlerts.countDocuments({ userId: ctx.user.id, active: true });
+      if (count >= 10) throw new TRPCError({ code: "BAD_REQUEST", message: "You can have up to 10 alerts. Remove one first." });
+      if (input.radiusKm > 0 && !input.county && input.lat == null) {
+        throw new TRPCError({ code: "BAD_REQUEST", message: "Choose your county or tap Near me so we know where to measure from." });
+      }
+      const cropKey = input.crop.toLowerCase().replace(/\s+/g, " ");
+      const dup = await cropAlerts.findOne({ userId: ctx.user.id, active: true, cropKey }).lean();
+      const round = (n?: number) => (n == null ? undefined : Math.round(n * 100) / 100);
+      const fields = { crop: input.crop, cropKey, county: input.county || undefined, lat: round(input.lat), lng: round(input.lng), radiusKm: input.radiusKm };
+      if (dup) {
+        await cropAlerts.updateOne({ id: (dup as any).id }, { $set: fields });
+        return { id: (dup as any).id, updated: true };
+      }
+      const id = await nextSeq("cropAlerts");
+      await cropAlerts.create({ id, userId: ctx.user.id, ...fields });
+      return { id, updated: false };
+    }),
+
+  removeCropAlert: authedQuery
+    .input(z.object({ id: z.number() }))
+    .mutation(async ({ ctx, input }) => {
+      await cropAlerts.updateOne({ id: input.id, userId: ctx.user.id }, { $set: { active: false } });
+      return { ok: true };
+    }),
 
   // ─── A seller fixing their own listings ───
   updateMyListing: authedQuery
@@ -686,7 +796,7 @@ export const marketRouter = createRouter({
         expectedPrice: z.number().positive().max(100_000_000).optional(),
         location: z.string().trim().min(1).max(80).optional(),
         description: z.string().max(2000).nullable().optional(),
-        images: listingPhotos.optional(),
+        images: editPhotos.optional(),
         ...categoryFields,
       }),
     )
@@ -700,6 +810,17 @@ export const marketRouter = createRouter({
       const { id, ...fields } = input;
       const set: Record<string, unknown> = {};
       for (const [k, v] of Object.entries(fields)) if (v !== undefined) set[k] = v === "" ? null : v;
+      if (input.images) {
+        const resolved = input.images.map((s) => {
+          const m = OWN_PHOTO.exec(s);
+          if (!m) return s;
+          return Number(m[1]) === l.id ? (l.images ?? [])[Number(m[2])] ?? null : null;
+        });
+        if (resolved.some((s) => !s || !isSafeImageDataUrl(s))) {
+          throw new TRPCError({ code: "BAD_REQUEST", message: "One of the photos couldn't be found. Please add it again." });
+        }
+        set.images = resolved;
+      }
       // A change to the category, unit or details is checked against the
       // category, merged with what the listing already has.
       const touchesCategory = ["categorySlug", "subcategorySlug", "specs", "quantityUnit", "packSize", "minOrder", "variety"]
@@ -876,6 +997,7 @@ export const marketRouter = createRouter({
       const set: Record<string, unknown> = { status: input.status };
       if (input.status === "delivered") set.deliveredAt = new Date();
       await orders.updateOne({ id: input.orderId }, { $set: set });
+      if (input.status === "delivered") askBuyerForReview(input.orderId).catch(() => {});
 
       return { success: true };
     }),
@@ -898,6 +1020,7 @@ export const marketRouter = createRouter({
         { $set: { buyerConfirmedAt: now, status: "delivered", deliveredAt: o.deliveredAt ?? now } },
       );
       await maybeAutoVerifyFarmer(o.farmerId);
+      askBuyerForReview(o.id).catch(() => {});
       return { success: true };
     }),
 

@@ -3,3 +3,5 @@ Disallow: /admin.html
 Disallow: /admin-manifest.webmanifest
 Disallow: /images/admin-icon.svg
 Allow: /
+
+Sitemap: https://shambasokoni.com/sitemap.xml

@@ -200,6 +200,8 @@ function heroAddListings() {
 function initHeroSlides() {
   var box = document.getElementById('heroSlides');
   if (!box) return;
+  // Light version: one plain background instead of a photo slideshow.
+  if (document.documentElement.classList.contains('lite')) { box.innerHTML = ''; return; }
   box.innerHTML = '<div class="hero-slide"></div><div class="hero-slide"></div>';
   heroShow(0);
   heroStart();
@@ -3455,6 +3457,12 @@ function renderMyListingsCard() {
             ' · ' + escChat(l.location || '') + '</div>' +
           ((l.images && l.images.length) || l.status === 'rejected' ? '' : '<div class="ml-meta ml-warn">No photo yet. Tap Photos to add one so buyers trust it.</div>') +
           '<div class="ml-meta">#' + l.id + (l.createdAt ? ' · posted ' + new Date(l.createdAt).toLocaleDateString('en-GB', { day:'numeric', month:'short' }) : '') + '</div>' +
+          (l.stats && l.status !== 'rejected' ? '<div class="ml-stats">' +
+            '<span title="Different people who opened it"><svg class=ic aria-hidden=true><use href=#i-eye></use></svg> <b>' + l.stats.views + '</b> view' + (l.stats.views === 1 ? '' : 's') + '</span>' +
+            '<span title="Views in the last 7 days"><svg class=ic aria-hidden=true><use href=#i-trending-up></use></svg> <b>' + l.stats.viewsWeek + '</b> this week</span>' +
+            '<span title="Buyers who saved it"><span aria-hidden=true>♥</span> <b>' + l.stats.saves + '</b> saved</span>' +
+            (l.status === 'active' ? '<button class="ml-share" onclick="shareListing(' + l.id + ')"><svg class=ic aria-hidden=true><use href=#i-share-2></use></svg> Share</button>' : '') +
+          '</div>' : '') +
           '<div class="ml-actions">' + acts.join('') + '</div>' +
         '</div></div>';
     }).join('');
@@ -3846,6 +3854,7 @@ function handleOpenParam() {
   history.replaceState(null, '', location.pathname + (params.toString() ? '?' + params : '') + location.hash);
   if (open === 'updates' && typeof openFarmerFeedFab === 'function') openFarmerFeedFab();
   if (open === 'orders' && typeof showPage === 'function') showPage('orders');
+  if (open === 'alerts' && typeof openCropAlerts === 'function') openCropAlerts();
 }
 window.addEventListener('load', function() {
   setTimeout(handleOpenParam, 300);

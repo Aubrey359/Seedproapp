@@ -4,6 +4,7 @@
 import { users } from "@db/schema";
 import { sendWhatsApp } from "./send";
 import { displayName, priceForText, qtyText } from "../lib/selling-units";
+import { notifyCropAlerts } from "../lib/buyer-alerts";
 
 export async function alertBuyersOfListing(listing: {
   cropName: string;
@@ -14,6 +15,8 @@ export async function alertBuyersOfListing(listing: {
   variety?: string | null;
   packSize?: number | null;
 }): Promise<void> {
+  // People who asked to hear about this crop near them.
+  notifyCropAlerts(listing).catch((err) => console.error("[crop-alerts]", err));
   const buyers: any[] = await users.find({ userType: "buyer", phone: { $ne: null } }).lean();
   if (!buyers.length) return;
 
