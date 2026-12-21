@@ -188,6 +188,14 @@ async function manageableListing(userId: number, id: number) {
   return l;
 }
 
+function farmPoint(boundary: any): { lat?: number; lng?: number } {
+  const pts = Array.isArray(boundary) ? boundary.filter((p: any) => Number.isFinite(p?.lat) && Number.isFinite(p?.lng)) : [];
+  if (!pts.length) return {};
+  const lat = pts.reduce((s: number, p: any) => s + p.lat, 0) / pts.length;
+  const lng = pts.reduce((s: number, p: any) => s + p.lng, 0) / pts.length;
+  return { lat: Math.round(lat * 100) / 100, lng: Math.round(lng * 100) / 100 };
+}
+
 export const marketRouter = createRouter({
   // What can be sold: categories (with their fields and units) for the
   // Sell form, Shop filters and product cards.
@@ -377,6 +385,9 @@ export const marketRouter = createRouter({
       listingCount: countMap.get(f.id) ?? 0,
       phone: f.phone ?? null,
       premium: !!f.premium,
+      // Middle of their mapped farm, rounded to about 1 km so buyers can
+      // sort by distance without the exact farm being shown.
+      ...farmPoint(f.farmBoundary),
     }));
   }),
 

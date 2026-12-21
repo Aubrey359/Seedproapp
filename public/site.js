@@ -227,6 +227,10 @@ function loadProducts() {
 var BUYER_LOCATION = (function(){ try { return localStorage.getItem('sp_buyer_location') || ''; } catch(e){ return ''; } })();
 
 function applyLocationSort() {
+  if (typeof buyerOrigin === 'function' && buyerOrigin()) {
+    PRODUCTS = sortByNearness(PRODUCTS, function(p){ return nearInfo(p.county); });
+    return;
+  }
   if (!BUYER_LOCATION) return;
   var loc = BUYER_LOCATION.toLowerCase();
   PRODUCTS = PRODUCTS
@@ -239,7 +243,10 @@ function applyLocationSort() {
     .map(function(x){ return x.p; });
 }
 
-function setBuyerLocation(loc) {
+function setBuyerLocation(loc, keepGps) {
+  // Picking a county by hand replaces a "Near me" GPS point.
+  if (!keepGps && typeof clearMyLocation === 'function') clearMyLocation();
+  document.querySelectorAll('.near-me-btn').forEach(function(b){ b.classList.toggle('on', !!(keepGps && typeof BUYER_GPS !== 'undefined' && BUYER_GPS)); });
   BUYER_LOCATION = loc || '';
   try { localStorage.setItem('sp_buyer_location', BUYER_LOCATION); } catch(e){}
   // Multiple pages (Shop, Farmer Next Door) each have their own copy of this
@@ -292,9 +299,13 @@ function populateWardOptions() {
 function updateNearMeBanner() {
   document.querySelectorAll('.near-me-banner').forEach(function(banner){
     var text = banner.querySelector('.near-me-text');
-    if (BUYER_LOCATION) {
+    var gps = typeof BUYER_GPS !== 'undefined' && BUYER_GPS;
+    var radius = typeof BUYER_RADIUS !== 'undefined' && BUYER_RADIUS ? ' within ' + BUYER_RADIUS + ' km' : '';
+    if (BUYER_LOCATION || gps) {
       var place = BUYER_WARD ? (BUYER_WARD + ', ' + BUYER_LOCATION) : BUYER_LOCATION;
-      if (text) text.textContent = 'Showing farmers near ' + place + ' first';
+      if (text) text.textContent = gps
+        ? 'Closest to your location first' + radius + (BUYER_WARD ? ' · ' + BUYER_WARD + ' ward first' : '')
+        : 'Showing sellers near ' + place + ' first' + radius;
       banner.style.display = 'flex';
     } else {
       banner.style.display = 'none';
@@ -331,8 +342,20 @@ function farmerLocationRank(f) {
   return 2;
 }
 
+function farmerNear(f) {
+  return typeof nearInfo === 'function' ? nearInfo(f.location, f.lat, f.lng) : null;
+}
+
 function sortedNearbyFarmers() {
   var list = NEARBY_FARMERS.slice();
+  if (typeof buyerOrigin === 'function' && buyerOrigin()) {
+    list = list.filter(function(f){ return withinRadius(farmerNear(f)); });
+    list = sortByNearness(list, farmerNear);
+    if (!BUYER_WARD) return list;
+    // A same-ward farmer still beats a slightly closer one from next door.
+    return list.filter(function(f){ return farmerLocationRank(f) === 0; })
+      .concat(list.filter(function(f){ return farmerLocationRank(f) !== 0; }));
+  }
   if (!BUYER_LOCATION && !BUYER_WARD) return list;
   return list
     .map(function(f, i){ return { f: f, i: i }; })
@@ -354,7 +377,9 @@ function farmerCardHTML(f) {
   return '<div class="farmer-card" onclick="showFarmerShop(' + f.id + ')">' +
     '<div class="farmer-av">' + (f.avatar ? '<img class="farmer-photo" src="' + escChat(f.avatar) + '" alt="" loading="lazy" onerror="this.remove()">' : '<span class="fa-emoji"><svg class=ic aria-hidden=true><use href=#i-user-round></use></svg></span>') + '</div>' +
     '<div class="farmer-name">' + escChat(f.name || 'Farmer') + '<span class="verified-badge-inline" title="Verified Seller">' + VERIFIED_BADGE_SVG + '</span></div>' +
-    (wardMatch ? '<div class="near-me-tag" style="display:inline-block;margin:2px 0 3px">Same ward</div>' : countyMatch ? '<div class="near-me-tag" style="display:inline-block;margin:2px 0 3px">Near you</div>' : '') +
+    (wardMatch ? '<div class="near-me-tag" style="display:inline-block;margin:2px 0 3px">Same ward</div>'
+      : (typeof buyerOrigin === 'function' && buyerOrigin()) ? '<div style="margin:2px 0 3px">' + nearTagHTML(farmerNear(f)) + '</div>'
+      : countyMatch ? '<div class="near-me-tag" style="display:inline-block;margin:2px 0 3px">Near you</div>' : '') +
     '<div class="farmer-loc"><svg class=ic aria-hidden=true><use href=#i-map-pin></use></svg> ' + placeText + '</div>' +
     '<div class="farmer-stars">' + stars + ' ' + rating.toFixed(1) + '</div>' +
     '<div class="farmer-count">' + f.listingCount + ' Listing' + (f.listingCount === 1 ? '' : 's') + '</div>' +
@@ -366,6 +391,8 @@ function renderNearbyFarmers() {
   var el = document.getElementById('nearbyFarmersRow');
   if (!el) return;
   var list = sortedNearbyFarmers();
+  // The homepage teaser shouldn't go empty just because of a tight radius.
+  if (!list.length && NEARBY_FARMERS.length) list = NEARBY_FARMERS.slice();
   el.innerHTML = list.length
     ? list.slice(0, 8).map(farmerCardHTML).join('')
     : '<p style="padding:12px 4px;color:var(--grey-text);font-size:12.5px">No verified farmers yet — check back soon.</p>';
@@ -397,7 +424,8 @@ function renderFarmersPage() {
   if (!el) return;
   var list = sortedNearbyFarmers();
   var count = document.getElementById('farmersCount');
-  if (count) count.textContent = NEARBY_FARMERS.length ? (list.length + ' verified farmer' + (list.length !== 1 ? 's' : '')) : 'Loading…';
+  var radiusTxt = typeof BUYER_RADIUS !== 'undefined' && BUYER_RADIUS && buyerOrigin() ? ' within ' + BUYER_RADIUS + ' km' : '';
+  if (count) count.textContent = NEARBY_FARMERS.length ? (list.length + ' verified farmer' + (list.length !== 1 ? 's' : '') + radiusTxt) : 'Loading…';
 
   if (featuredWrap && featuredRow) {
     var featured = list.filter(function(f){ return f.premium; });
@@ -411,7 +439,9 @@ function renderFarmersPage() {
 
   el.innerHTML = list.length
     ? list.map(farmerCardHTML).join('')
-    : '<p style="grid-column:1/-1;text-align:center;padding:24px;color:var(--grey-text)">No verified farmers yet — check back soon.</p>';
+    : (radiusTxt && NEARBY_FARMERS.length)
+      ? '<p style="grid-column:1/-1;text-align:center;padding:24px;color:var(--grey-text)">No verified farmers' + radiusTxt + ' yet.<br><button class="near-wider" onclick="setBuyerRadius(' + (BUYER_RADIUS < 50 ? 50 : BUYER_RADIUS < 100 ? 100 : 0) + ')">Search ' + (BUYER_RADIUS < 50 ? 'within 50 km' : BUYER_RADIUS < 100 ? 'within 100 km' : 'everywhere') + '</button></p>'
+      : '<p style="grid-column:1/-1;text-align:center;padding:24px;color:var(--grey-text)">No verified farmers yet — check back soon.</p>';
 }
 
 // Kenyan numbers are stored as +2547XXXXXXXX after sign-in, but older or
@@ -759,7 +789,8 @@ function cardHTML(p) {
         : '<div class="seller-tag seller-new" title="Not yet checked by the Shamba Sokoni team — pay through the site, not directly">Not yet verified</div>') +
       (specLine ? '<div class="prod-specs">' + escChat(specLine) + '</div>' : '') +
       '<div class="prod-meta"><svg class=ic aria-hidden=true><use href=#i-map-pin></use></svg> ' + escChat(p.county) +
-        (BUYER_LOCATION && (p.county||'').toLowerCase() === BUYER_LOCATION.toLowerCase() ? ' <span class="near-me-tag">Near you</span>' : '') +
+        ((typeof buyerOrigin === 'function' && buyerOrigin()) ? ' ' + nearTagHTML(nearInfo(p.county))
+          : BUYER_LOCATION && (p.county||'').toLowerCase() === BUYER_LOCATION.toLowerCase() ? ' <span class="near-me-tag">Near you</span>' : '') +
         ' · ' + (p.rating ? '<span class="prod-rating">★ ' + Number(p.rating).toFixed(1) + '</span>' : '<span class="prod-rating prod-rating-new">New seller</span>') + '</div>' +
       '<div class="prod-price-row">' +
         '<div class="prod-price">KSh ' + p.price + '</div>' +

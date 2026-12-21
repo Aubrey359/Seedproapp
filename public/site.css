@@ -3097,3 +3097,11 @@ button.ss-busy::before { content: ""; display: inline-block; flex: none; width: 
   .toast.show { transform: translateX(-50%) translateY(0); }
 }
 .farm-crop-var { font-weight: 700; color: var(--grey-text); font-size: .85em; }
+
+/* "Near me" button and distance tags (near-me.js) */
+.near-me-btn { display:inline-flex; align-items:center; gap:4px; font-size:12px; font-weight:800; color:var(--green); background:var(--white); border:1.5px solid var(--green-pale); cursor:pointer; font-family:'Nunito',sans-serif; padding:4px 11px; border-radius:100px; }
+.near-me-btn .ic { width:13px; height:13px; }
+.near-me-btn.on { background:var(--green); border-color:var(--green); color:#fff; }
+.near-me-btn:disabled { opacity:.7; cursor:wait; }
+.near-me-tag.far { background:var(--grey-light, #f1f3f2); color:var(--grey-text); }
+.near-wider { margin-top:10px; font-size:12px; font-weight:800; color:#fff; background:var(--green); border:none; border-radius:100px; padding:7px 14px; cursor:pointer; font-family:'Nunito',sans-serif; }
