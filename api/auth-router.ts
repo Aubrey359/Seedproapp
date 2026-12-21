@@ -5,6 +5,7 @@ import { TRPCError } from "@trpc/server";
 import { Session } from "@contracts/constants";
 import { getSessionCookieOptions } from "./lib/cookies";
 import { createRouter, authedQuery, publicQuery } from "./middleware";
+import { isAdminEmail } from "./lib/admin-auth";
 import { otpCodes, users, mpesaPayments, siteSettings, nextSeq } from "@db/schema";
 import { findOrCreateFarmerByPhone, normalizeKenyanPhone, isKenyanMobile } from "./lib/identity";
 import { sendWhatsAppOtp, sendSmsDetailed, isWhatsAppConfigured } from "./whatsapp/send";
@@ -47,10 +48,10 @@ function setSessionCookie(ctx: { req: Request; resHeaders: Headers }, token: str
 export const authRouter = createRouter({
   // isAdmin lets the site show an "Admin Panel" link in My Account, only for
   // role-admin users or emails on ADMIN_EMAILS (set in Render, not the repo).
-  me: authedQuery.query((opts) => {
+  me: authedQuery.query(async (opts) => {
     const u: any = opts.ctx.user;
     const email = typeof u?.email === "string" ? u.email.toLowerCase() : "";
-    const isAdmin = u?.role === "admin" || (!!email && env.adminEmails.includes(email));
+    const isAdmin = u?.role === "admin" || (!!email && (await isAdminEmail(email)));
     return { ...u, isAdmin, sellerTermsAccepted: hasAcceptedSellerTerms(u) };
   }),
 

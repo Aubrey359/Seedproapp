@@ -164,6 +164,18 @@ const siteSettingsSchema = new Schema(
 );
 export const siteSettings = model("SiteSettings", siteSettingsSchema);
 
+// Extra admins added from the admin panel (Admins section) by an owner — an
+// email on ADMIN_EMAILS in Render or the ADMIN_KEY holder. They sign in to
+// the admin panel with Google using this email.
+const adminAccessSchema = new Schema(
+  {
+    email: { type: String, required: true, unique: true, lowercase: true, trim: true },
+    addedBy: String,
+  },
+  { timestamps: true },
+);
+export const adminAccess = model("AdminAccess", adminAccessSchema);
+
 // ─── Crops ───
 const cropSchema = new Schema(
   {

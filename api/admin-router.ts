@@ -1,7 +1,7 @@
 // Admin dashboard REST API (separate from the tRPC app).
 // Every route is gated by the x-admin-key header (env.adminKey).
 import { isWhatsAppConfigured } from "./whatsapp/send";
-import { isAdminRequest } from "./lib/admin-auth";
+import { isAdminRequest, adminRole, extraAdminEmails, invalidateExtraAdmins, MAX_EXTRA_ADMINS } from "./lib/admin-auth";
 import { Hono } from "hono";
 import { env } from "./lib/env";
 import { connectDb } from "./lib/db";
@@ -30,7 +30,7 @@ import { activatePendingListingsOf } from "./lib/listing-review";
 import { alertBuyersOfListing } from "./whatsapp/notify";
 import { removeDuplicateListings } from "./lib/my-listings";
 import { z } from "zod";
-import { listingCategories } from "@db/schema";
+import { listingCategories, adminAccess } from "@db/schema";
 import { getCategories, invalidateCategoryCache } from "./lib/categories-store";
 import { DEFAULT_CATEGORIES, UNITS } from "./lib/listing-categories";
 import { payoutState, openDisputeOrderIds } from "./lib/payouts";
@@ -269,6 +269,54 @@ admin.post(
   guard(async (c) => {
     const removed = await removeDuplicateListings();
     return c.json({ dbConnected: true, ok: true, removed });
+  }),
+);
+
+// ── Admins ───────────────────────────────────────────────────
+// Owners (ADMIN_EMAILS in Render, or the ADMIN_KEY holder) can give up to
+// MAX_EXTRA_ADMINS more people admin access by email. Those admins sign in
+// with Google and can use everything here except this list.
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+admin.get(
+  "/admins",
+  guard(async (c) => {
+    const me = await adminRole(c.req.raw.headers, c.req.query("key"));
+    const rows: any[] = await adminAccess.find({}).sort({ createdAt: 1 }).lean();
+    return c.json({
+      dbConnected: true,
+      canManage: me.role === "owner",
+      you: me.email || null,
+      max: MAX_EXTRA_ADMINS,
+      admins: rows.map((r) => ({ email: r.email, addedBy: r.addedBy ?? null, addedAt: r.createdAt })),
+    });
+  }),
+);
+admin.post(
+  "/admins/add",
+  guard(async (c) => {
+    const me = await adminRole(c.req.raw.headers, c.req.query("key"));
+    if (me.role !== "owner") return c.json({ dbConnected: true, error: "Only the main admin can add admins." }, 403);
+    const { email } = await c.req.json().catch(() => ({}));
+    const e = String(email || "").trim().toLowerCase();
+    if (!EMAIL_RE.test(e) || e.length > 200) return c.json({ dbConnected: true, error: "Enter a valid email address." }, 400);
+    if (env.adminEmails.includes(e)) return c.json({ dbConnected: true, error: "That email is already a main admin." }, 400);
+    const list = await extraAdminEmails();
+    if (list.includes(e)) return c.json({ dbConnected: true, error: "That email is already an admin." }, 400);
+    if (list.length >= MAX_EXTRA_ADMINS) return c.json({ dbConnected: true, error: `You can add up to ${MAX_EXTRA_ADMINS} admins. Remove one first.` }, 400);
+    await adminAccess.create({ email: e, addedBy: me.email || "admin key" });
+    invalidateExtraAdmins();
+    return c.json({ dbConnected: true, ok: true });
+  }),
+);
+admin.post(
+  "/admins/remove",
+  guard(async (c) => {
+    const me = await adminRole(c.req.raw.headers, c.req.query("key"));
+    if (me.role !== "owner") return c.json({ dbConnected: true, error: "Only the main admin can remove admins." }, 403);
+    const { email } = await c.req.json().catch(() => ({}));
+    await adminAccess.deleteOne({ email: String(email || "").trim().toLowerCase() });
+    invalidateExtraAdmins();
+    return c.json({ dbConnected: true, ok: true });
   }),
 );
 
