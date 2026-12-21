@@ -22,7 +22,7 @@ function hmRenderCats() {
   el.innerHTML = cats.map(function(c){
     var n = counts[c.slug] || 0;
     return '<button class="hm-cat' + (n ? '' : ' empty') + '" data-cat="' + hmEsc(c.slug) + '" onclick="showPage(\'shop\');setShopCategory(this.getAttribute(\'data-cat\'))">' +
-      '<span class="hm-cat-ic">' + licon(c.icon) + '</span>' +
+      '<span class="hm-cat-ic">' + caticon(c) + '</span>' +
       '<span class="hm-cat-txt"><b>' + hmEsc(c.name) + '</b><small>' + (n ? n.toLocaleString() + ' listing' + (n === 1 ? '' : 's') : 'None yet') + '</small></span>' +
       '<svg class="ic hm-cat-go" aria-hidden=true><use href=#i-chevron-right></use></svg>' +
     '</button>';

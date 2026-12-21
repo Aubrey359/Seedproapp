@@ -21,6 +21,7 @@ var SS = {
 };
 
 function ssEsc(s) { return typeof escChat === 'function' ? escChat(s) : String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return '&#' + c.charCodeAt(0) + ';'; }); }
+function ssCatIcon(c) { return typeof caticon === 'function' ? caticon(c) : ssIcon((c && c.icon) || 'sprout'); }
 function ssIcon(name) { return '<svg class=ic aria-hidden=true><use href=#i-' + name + '></use></svg>'; }
 function ssMoney(n) { n = Number(n) || 0; return 'KSh ' + (n % 1 ? n.toFixed(2) : n.toLocaleString()); }
 function ssUnitLabel(unit, pack) { return typeof priceUnitLabel === 'function' ? priceUnitLabel(unit, pack) : (unit || 'kg'); }
@@ -219,7 +220,7 @@ function ssItem(attrs, inner, cls) {
 
 function ssThumb(p) {
   var c = p.category && typeof lcat === 'function' ? lcat(p.category) : null;
-  return '<span class="ss-thumb">' + (p.image ? '<img src="' + ssEsc(p.image) + '" alt="" loading="lazy" onerror="this.remove()">' : '') + ssIcon((c && c.icon) || 'sprout') + '</span>';
+  return '<span class="ss-thumb">' + (p.image ? '<img src="' + ssEsc(p.image) + '" alt="" loading="lazy" onerror="this.remove()">' : '') + ssCatIcon(c) + '</span>';
 }
 
 function ssProductRow(p) {
@@ -259,7 +260,7 @@ function ssRender() {
     }
     if (d.categories && d.categories.length) {
       h += '<div class="ss-sec"><div class="ss-h">Browse categories</div><div class="ss-chips">' +
-        d.categories.map(function(c) { return ssItem({ type: 'cat', cat: c.slug }, ssIcon(c.icon || 'sprout') + ssEsc(c.name.replace(/ & .*$/, '')) + ' <small>' + c.count + '</small>', 'ss-chip ss-chip-cat'); }).join('') + '</div></div>';
+        d.categories.map(function(c) { return ssItem({ type: 'cat', cat: c.slug }, ssCatIcon(c) + ssEsc(c.name.replace(/ & .*$/, '')) + ' <small>' + c.count + '</small>', 'ss-chip ss-chip-cat'); }).join('') + '</div></div>';
     }
     if (SS.err && !SS.idle) h += '<div class="ss-msg">' + ssIcon('triangle-alert') + ' Couldn\'t load suggestions. Check your connection and try again.</div>';
     if (!h) h = '<div class="ss-msg">Type what you are looking for: a crop, seedlings, manure, feeds, tools…</div>';
@@ -278,7 +279,7 @@ function ssRender() {
       if ((r.categories && r.categories.length) || r.place) {
         h += '<div class="ss-sec"><div class="ss-h">Categories</div>' + (r.categories || []).map(function(c) {
           return ssItem({ type: 'cat', cat: c.slug, sub: c.sub },
-            '<span class="ss-ico-b ss-ico-cat">' + ssIcon(c.icon || 'sprout') + '</span><span class="ss-main"><span class="ss-lbl">' + ssHL(c.name, q) + '</span>' +
+            '<span class="ss-ico-b ss-ico-cat">' + ssCatIcon(c) + '</span><span class="ss-main"><span class="ss-lbl">' + ssHL(c.name, q) + '</span>' +
             '<span class="ss-sub">' + (c.parent ? 'in ' + ssEsc(c.parent) + ' · ' : '') + c.count + ' listing' + (c.count === 1 ? '' : 's') + '</span></span>');
         }).join('') +
         (r.place ? ssItem({ type: 'county', county: r.place.county },

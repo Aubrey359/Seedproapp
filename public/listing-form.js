@@ -168,7 +168,7 @@ function renderSellCategoryTiles() {
   if (!LCATS_READY) { g.innerHTML = '<p class="muted" style="grid-column:1/-1;text-align:center;padding:12px">Loading…</p>'; loadListingCategories(); return; }
   g.innerHTML = LCATS.map(function(c){
     return '<button type="button" class="sell-cat-tile' + (SELL.cat && SELL.cat.slug === c.slug ? ' on' : '') + '" data-cat="' + escChat(c.slug) + '" onclick="selectSellCategory(this.getAttribute(\'data-cat\'))">' +
-      '<span class="sct-ic">' + licon(c.icon) + '</span><span class="sct-name">' + escChat(c.name) + '</span>' +
+      '<span class="sct-ic">' + caticon(c) + '</span><span class="sct-name">' + escChat(c.name) + '</span>' +
       (c.short ? '<span class="sct-short">' + escChat(c.short) + '</span>' : '') + '</button>';
   }).join('');
 }
@@ -659,9 +659,9 @@ var LEGACY_CAT = { vegetables: 'vegetables', grains: 'cereals', fruits: 'fruits'
 
 function renderShopCategoryRow() {
   var row = document.getElementById('shopCatRow'); if (!row || !LCATS_READY) return;
-  row.innerHTML = '<button class="cat-card' + (activeCat === 'all' ? ' active' : '') + '" onclick="setShopCategory(\'all\')"><div class="cat-icon-circle">' + licon('layers-3') + '</div><span>All</span></button>' +
+  row.innerHTML = '<button class="cat-card' + (activeCat === 'all' ? ' active' : '') + '" onclick="setShopCategory(\'all\')"><div class="cat-icon-circle">' + (typeof aicon === 'function' ? aicon('buy') : licon('layers-3')) + '</div><span>All</span></button>' +
     LCATS.map(function(c){
-      return '<button class="cat-card' + (activeCat === c.slug ? ' active' : '') + '" data-cat="' + escChat(c.slug) + '" onclick="setShopCategory(this.getAttribute(\'data-cat\'))"><div class="cat-icon-circle">' + licon(c.icon) + '</div><span>' + escChat(c.name.replace(/ & .*$/, '')) + '</span></button>';
+      return '<button class="cat-card' + (activeCat === c.slug ? ' active' : '') + '" data-cat="' + escChat(c.slug) + '" onclick="setShopCategory(this.getAttribute(\'data-cat\'))"><div class="cat-icon-circle">' + caticon(c) + '</div><span>' + escChat(c.name.replace(/ & .*$/, '')) + '</span></button>';
     }).join('');
   renderShopSubRow();
 }
@@ -720,7 +720,7 @@ function renderHomeCategoryRow() {
   var row = document.getElementById('homeCatRow'); if (!row || !LCATS_READY) return;
   row.innerHTML = '<button class="cat-card" onclick="showPage(\'shop\');setShopCategory(\'all\')"><div class="cat-icon-circle cat-photo"><img src="/images/hero-farm-1.jpg" alt="" loading="lazy" /></div><span>Everything</span></button>' +
     LCATS.map(function(c){
-      return '<button class="cat-card" data-cat="' + escChat(c.slug) + '" onclick="showPage(\'shop\');setShopCategory(this.getAttribute(\'data-cat\'))"><div class="cat-icon-circle">' + licon(c.icon) + '</div><span>' + escChat(c.name.replace(/ & .*$/, '')) + '</span></button>';
+      return '<button class="cat-card" data-cat="' + escChat(c.slug) + '" onclick="showPage(\'shop\');setShopCategory(this.getAttribute(\'data-cat\'))"><div class="cat-icon-circle">' + caticon(c) + '</div><span>' + escChat(c.name.replace(/ & .*$/, '')) + '</span></button>';
     }).join('');
 }
 
@@ -740,7 +740,7 @@ function openListingSheet(id) {
   var gallery = photos.length
     ? '<div class="ls-gallery">' + photos.map(function(src, i){ return '<img src="' + escChat(src) + '" alt="' + escChat(p.name) + ' photo ' + (i + 1) + '" loading="lazy">'; }).join('') + '</div>' +
       (photos.length > 1 ? '<div class="ls-count">' + licon('images') + ' ' + photos.length + ' photos · swipe</div>' : '')
-    : '<div class="ls-noimg">' + licon(cat ? cat.icon : 'sprout') + '</div>';
+    : '<div class="ls-noimg">' + caticon(cat) + '</div>';
   var rows = [];
   if (cat) {
     lfieldsFor(cat, p.sub).forEach(function(f){
