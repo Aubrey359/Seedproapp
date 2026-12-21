@@ -116,6 +116,8 @@ function mapListing(l) {
     disc: null,
     fresh: freshnessBadge(l),
     fav: !!l.isFavorited,
+    created: l.createdAt || null,
+    since: l.farmerSince || null,
   };
 }
 
@@ -817,6 +819,7 @@ function filtered() {
 }
 
 function renderHomeGrid() {
+  if (typeof renderHomeMarket === 'function') { renderHomeMarket(); return; }
   var el = document.getElementById('homeGrid'); if (!el) return;
   if (!productsLoaded) { el.innerHTML = loadingHTML(); return; }
   el.innerHTML = PRODUCTS.length ? PRODUCTS.slice(0,6).map(cardHTML).join('') :

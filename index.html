@@ -348,47 +348,23 @@
     </div>
   </div>
 
-  <!-- CATEGORIES -->
-  <div style="background:var(--white);padding:14px 20px 4px">
-    <div class="section-head" style="margin-bottom:10px">
-      <div class="section-title">Shop by Category</div>
-      <button class="see-all" onclick="showPage('shop')">See All →</button>
+  <!-- MARKETPLACE — categories with live listing counts beside the newest
+       listings (home-market.js). Every number comes from real listings. -->
+  <div class="home-market">
+    <aside class="hm-side" aria-label="Categories">
+      <div class="hm-side-head"><span>Categories</span><button class="see-all" onclick="showPage('shop')">All →</button></div>
+      <div class="hm-cats" id="hmCats"></div>
+    </aside>
+    <div class="hm-main">
+      <div class="hm-popular" id="hmPopular" style="display:none"></div>
+      <div class="section-head hm-head">
+        <div class="section-title" id="hmTitle">Fresh Today</div>
+        <button class="see-all" onclick="showPage('shop')">View All →</button>
+      </div>
+      <div class="hm-tabs" id="hmTabs" role="tablist"></div>
+      <div class="hm-feed" id="homeGrid"></div>
+      <button type="button" class="hm-more" id="hmMore" style="display:none" onclick="hmShowMore()">Show more listings</button>
     </div>
-  </div>
-  <div class="cats-scroll" id="homeCatRow">
-    <button class="cat-card" onclick="showPage('shop')">
-      <div class="cat-icon-circle cat-photo"><img src="/images/hero-farm-1.jpg" alt="" loading="lazy" /></div><span>All Fresh</span>
-    </button>
-    <button class="cat-card" onclick="shopCat('vegetables')">
-      <div class="cat-icon-circle cat-photo"><img src="/images/crop-tomato.jpg" alt="" loading="lazy" /></div><span>Vegetables</span>
-    </button>
-    <button class="cat-card" onclick="shopCat('grains')">
-      <div class="cat-icon-circle cat-photo"><img src="/images/crop-maize.jpg" alt="" loading="lazy" /></div><span>Grains</span>
-    </button>
-    <button class="cat-card" onclick="shopCat('fruits')">
-      <div class="cat-icon-circle cat-photo"><img src="/images/crop-avocado.jpg" alt="" loading="lazy" /></div><span>Fruits</span>
-    </button>
-    <button class="cat-card" onclick="shopCat('cash_crops')">
-      <div class="cat-icon-circle cat-photo"><img src="/images/crop-coffee.jpg" alt="" loading="lazy" /></div><span>Cash Crops</span>
-    </button>
-    <button class="cat-card" onclick="shopCat('legumes')">
-      <div class="cat-icon-circle cat-photo"><img src="/images/crop-beans.jpg" alt="" loading="lazy" /></div><span>Legumes</span>
-    </button>
-    <button class="cat-card" onclick="shopCat('vegetables')">
-      <div class="cat-icon-circle cat-photo"><img src="/images/crop-sukuma.jpg" alt="" loading="lazy" /></div><span>Leafy Greens</span>
-    </button>
-    <button class="cat-card" onclick="shopCat('grains')">
-      <div class="cat-icon-circle cat-photo"><img src="/images/crop-rice.jpg" alt="" loading="lazy" /></div><span>Rice</span>
-    </button>
-  </div>
-
-  <!-- FRESH TODAY -->
-  <div class="section" style="padding-top:0">
-    <div class="section-head">
-      <div class="section-title">Fresh Today</div>
-      <button class="see-all" onclick="showPage('shop')">View All →</button>
-    </div>
-    <div class="products-grid" id="homeGrid"></div>
   </div>
 
   <!-- FARMER NEXT DOOR — real verified farmers, sorted by the buyer's chosen
@@ -2048,6 +2024,7 @@ document.addEventListener('DOMContentLoaded', function() {
 </script>
 <script src="/listing-form.js?v=20261221a"></script>
 <script src="/crop-picker.js?v=20261221a"></script>
+<script src="/home-market.js?v=20261221a"></script>
 <script src="/zao.js?v=20261221a"></script>
 <script src="/business.js?v=20261221a"></script>
 <script src="/plant-check.js?v=20261221a"></script>

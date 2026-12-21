@@ -124,6 +124,7 @@ function withFarmer(r: any, f: any, extra: "card" | "detail", biz?: any) {
     farmerRating: f?.rating ?? null,
     farmerVerified: f?.verified ?? null,
     farmerPremium: f?.premium ?? null,
+    farmerSince: f?.createdAt ?? null,
   };
   // farmerPhone is on cards too so the 💬 button can open WhatsApp straight
   // to the seller. It is the same number /farmers and farmerProfile already
