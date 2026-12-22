@@ -132,6 +132,11 @@ export async function sendSms(to: string, text: string): Promise<boolean> {
   return (await sendSmsDetailed(to, text)).ok;
 }
 
+// True when real SMS can go out (not simulator mode).
+export function isSmsConfigured(): boolean {
+  return !!(env.africastalking.username && env.africastalking.apiKey);
+}
+
 // Same as sendSms, but also says why Africa's Talking refused a message
 // (its per-recipient status, e.g. "InvalidSenderId", "UserInBlacklist",
 // "InsufficientBalance") so the sign-in screen can show the real reason.

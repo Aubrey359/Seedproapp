@@ -10,7 +10,7 @@ import { listings, users, orders, searchLogs } from "@db/schema";
 import { getCategories } from "./categories-store";
 import { businessesByOwner } from "./business";
 import { KENYA_COUNTIES } from "./kenya-location";
-import { UNITS } from "./listing-categories";
+import { UNITS, DEFAULT_CATEGORIES } from "./listing-categories";
 import type { CategoryDef } from "./listing-categories";
 
 // ─── Text helpers ───
@@ -107,6 +107,13 @@ const SYNONYMS: Record<string, string[]> = {
   pampu: ["pump"], bomba: ["sprayer", "pump"],
   chakula: ["feed"], lishe: ["feed"],
 };
+
+// Correctly spelt crop and product words. Two different real words are never
+// treated as a misspelling of each other: "potato" must not find "tomato".
+const KNOWN_WORDS = new Set<string>([
+  ...Object.keys(SYNONYMS), ...Object.values(SYNONYMS).flat(),
+  ...DEFAULT_CATEGORIES.flatMap((c) => c.subcategories.flatMap((s) => (s.products || []).flatMap((p) => normText(p).split(" ")))),
+].filter((w) => w.length >= 3).flatMap((w) => [w, stem(w)]));
 
 // Words that point at a whole category (and are not product names).
 const CATEGORY_WORDS: Record<string, string> = {
@@ -334,6 +341,7 @@ function tokenMatch(term: string, tok: string, fuzzy: boolean, prefix: boolean):
   if (!prefix && term.length >= 3 && tok.startsWith(term) && tok.length - term.length <= 3) return 0.85;
   if (term.length >= 5 && tok.length >= 5 && (tok.includes(term) || term.includes(tok))) return 0.7;
   if (!fuzzy) return 0;
+  if (KNOWN_WORDS.has(term) && KNOWN_WORDS.has(tok)) return 0;
   const allow = typoAllowance(term.length);
   if (!allow) return 0;
   const d = editDistance(term, tok, allow);
@@ -463,7 +471,7 @@ export function interpretQuery(raw: string, cats: CategoryDef[]): Interpreted {
     if (SOFT_WORDS.has(w0) || SOFT_WORDS.has(w)) { out.soft.push(w); continue; }
     // Category words, spelt right or nearly right ("seedlngs").
     let catHit = CATEGORY_WORDS[w];
-    if (!catHit && w.length >= 6) {
+    if (!catHit && w.length >= 6 && !KNOWN_WORDS.has(w)) {
       const near = CATEGORY_WORD_LIST.find((k) => k.length >= 6 && editDistance(w, k, typoAllowance(k.length)) <= typoAllowance(k.length));
       if (near) catHit = CATEGORY_WORDS[near];
     }
@@ -615,7 +623,7 @@ export async function runSearch(idx: Index, input: SearchInput) {
   // Spelling corrections to show the buyer ("tomatoe" → "tomato").
   const corrected: { from: string; to: string }[] = [];
   for (const t of terms) {
-    if (idx.vocab.has(t) || t.length < 4 || SYNONYMS[t]) continue;
+    if (idx.vocab.has(t) || t.length < 4 || KNOWN_WORDS.has(t)) continue;
     let best: string | null = null, bestD = 99;
     const allow = typoAllowance(t.length);
     for (const v of idx.vocab) {

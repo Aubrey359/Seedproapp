@@ -686,6 +686,9 @@ const priceAlertSchema = new Schema(
     notificationMethod: { type: String, enum: ["whatsapp", "sms", "in_app"], default: "in_app" },
     active: { type: Boolean, default: true },
     triggered: { type: Boolean, default: false },
+    sendingAt: Date,        // held for a few minutes while a message is going out
+    reachedAt: Date,        // when the price first met the target
+    reachedPrice: Number,
   },
   { timestamps: true, toJSON },
 );

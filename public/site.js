@@ -373,13 +373,17 @@ function sortedNearbyFarmers() {
     .map(function(x){ return x.f; });
 }
 
+// "★ 4.6 (12)", or "New seller" until someone has rated them. Never "0.0".
+function ratingText(f) {
+  var r = Number(f && f.rating) || 0;
+  if (!r) return '<span class="rating-new">New seller</span>';
+  return '★ ' + r.toFixed(1) + (f.reviewCount ? ' (' + Number(f.reviewCount) + ')' : '');
+}
+
 function farmerCardHTML(f) {
   var rank = farmerLocationRank(f);
   var wardMatch = rank === 0;
   var countyMatch = rank === 1;
-  var rating = f.rating || 0;
-  var fullStars = Math.round(rating);
-  var stars = '★'.repeat(fullStars) + '☆'.repeat(Math.max(0, 5 - fullStars));
   var placeText = escChat(f.ward ? (f.ward + ', ' + (f.location || 'Kenya')) : (f.location || 'Kenya'));
   return '<div class="farmer-card" onclick="showFarmerShop(' + f.id + ')">' +
     '<div class="farmer-av">' + (f.avatar ? '<img class="farmer-photo" src="' + escChat(f.avatar) + '" alt="" loading="lazy" onerror="this.remove()">' : '<span class="fa-emoji"><svg class=ic aria-hidden=true><use href=#i-user-round></use></svg></span>') + '</div>' +
@@ -388,7 +392,7 @@ function farmerCardHTML(f) {
       : (typeof buyerOrigin === 'function' && buyerOrigin()) ? '<div style="margin:2px 0 3px">' + nearTagHTML(farmerNear(f)) + '</div>'
       : countyMatch ? '<div class="near-me-tag" style="display:inline-block;margin:2px 0 3px">Near you</div>' : '') +
     '<div class="farmer-loc"><svg class=ic aria-hidden=true><use href=#i-map-pin></use></svg> ' + placeText + '</div>' +
-    '<div class="farmer-stars">' + stars + ' ' + rating.toFixed(1) + '</div>' +
+    '<div class="farmer-stars">' + ratingText(f) + '</div>' +
     '<div class="farmer-count">' + f.listingCount + ' Listing' + (f.listingCount === 1 ? '' : 's') + '</div>' +
     '<button class="farmer-card-wa" data-farmer-phone="' + escChat(f.phone || '') + '" data-farmer-name="' + escChat(f.name || 'Farmer') + '" onclick="event.stopPropagation();contactFarmer(this.dataset.farmerPhone,this.dataset.farmerName)"><svg class=ic aria-hidden=true><use href=#i-message-circle></use></svg> Message</button>' +
   '</div>';
@@ -417,7 +421,7 @@ function featuredFarmerCardHTML(f) {
     '<div class="ff-loc"><svg class=ic aria-hidden=true><use href=#i-map-pin></use></svg> ' + placeText + '</div>' +
     '<div class="ff-stats">' +
       '<div class="ff-stat"><b>' + f.listingCount + '</b>Listings</div>' +
-      '<div class="ff-stat"><b>★ ' + (f.rating || 0).toFixed(1) + '</b>' + f.reviewCount + ' reviews</div>' +
+      '<div class="ff-stat">' + (f.rating ? '<b>★ ' + Number(f.rating).toFixed(1) + '</b>' + (f.reviewCount || 0) + ' reviews' : '<b>New</b>seller') + '</div>' +
     '</div>' +
   '</div>';
 }
@@ -674,10 +678,9 @@ function renderFarmerShopHeader(f) {
   var metaEl = document.getElementById('fsMeta');
   if (metaEl) {
     var placeText = escChat(f.ward ? (f.ward + ', ' + (f.location || 'Kenya')) : (f.location || 'Kenya'));
-    var rating = f.rating || 0;
     metaEl.innerHTML =
       '<span><svg class=ic aria-hidden=true><use href=#i-map-pin></use></svg> ' + placeText + '</span>' +
-      '<span>★ ' + rating.toFixed(1) + ' (' + f.reviewCount + ' review' + (f.reviewCount === 1 ? '' : 's') + ')</span>' +
+      '<span>' + (f.rating ? '★ ' + Number(f.rating).toFixed(1) + ' (' + (f.reviewCount || 0) + ' review' + (f.reviewCount === 1 ? '' : 's') + ')' : 'New seller') + '</span>' +
       '<span>' + f.listings.length + ' listing' + (f.listings.length === 1 ? '' : 's') + '</span>';
   }
 
@@ -2892,8 +2895,12 @@ function submitPriceAlert() {
   .then(function(d) {
     if (d.error) throw new Error(d.error.message || 'Could not set alert');
     document.getElementById('alertPrice').value = '';
-    showToast('Alert set — we\'ll text you', 'success');
     loadMyAlerts();
+    var made = (d.result && d.result.data && d.result.data.json) || {};
+    if (made.reachable === false) {
+      showToast('Alert saved. Add your number so we can reach you', 'warn');
+      openWhatsappPrompt();
+    } else showToast('Alert set. We\'ll tell you when the price is reached', 'success');
   })
   .catch(function(err) { showToast((err.message || 'Could not set alert'), 'error'); });
 }
@@ -2908,7 +2915,7 @@ function loadMyAlerts() {
       var rows = (d.result && d.result.data && d.result.data.json) || [];
       el.innerHTML = rows.map(function(a) {
         var condText = a.condition === 'above' ? 'goes above' : 'drops below';
-        var statusText = a.triggered ? ' · notified ✓' : '';
+        var statusText = a.triggered ? ' · notified ✓' : a.reachedPrice ? ' · reached KSh ' + Number(a.reachedPrice) : '';
         return '<div class="my-alert-row"><span>' + escChat(a.cropName) + ' ' + condText + ' KSh ' + Number(a.targetPrice||0) + statusText + '</span>' +
           '<button class="maa-del" data-alert-id="' + a.id + '" onclick="deletePriceAlertBtn(this)">✕</button></div>';
       }).join('');
@@ -3660,6 +3667,11 @@ function markFeedSeen() {
 }
 function setFeedBadge(n) {
   FEED_UNREAD = n;
+  // Phones have no floating button; the count shows on More and in its menu.
+  document.querySelectorAll('.feed-count').forEach(function(c) {
+    c.textContent = n > 9 ? '9+' : String(n || '');
+    c.hidden = !n;
+  });
   var fab = document.getElementById('farmerFeedFab');
   if (!fab) return;
   var b = fab.querySelector('.fab-badge');

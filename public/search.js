@@ -289,7 +289,7 @@ function ssRender() {
         h += '<div class="ss-sec"><div class="ss-h">Products</div>' + r.products.map(ssProductRow).join('') + '</div>';
       }
       if (!r.total && !(r.completions || []).length && !(r.categories || []).length && !r.place) {
-        h += '<div class="ss-msg">' + ssIcon('search') + ' No listings match “' + ssEsc(q) + '” yet. Try another spelling or a shorter word.</div>';
+        h += '<div class="ss-msg">' + ssIcon('search') + ' No “' + ssEsc(q) + '” listed yet. Try another spelling or a shorter word.</div>';
       }
       h += ssItem({ type: 'q', q: q }, '<span class="ss-ico-b">' + ssIcon('search') + '</span><span class="ss-main"><span class="ss-lbl">See all results for “<b>' + ssEsc(q) + '</b>”</span>' +
         (r.total ? '<span class="ss-sub">' + r.total + ' listing' + (r.total === 1 ? '' : 's') + '</span>' : '') + '</span><kbd class="ss-kbd">Enter</kbd>', 'ss-all');
@@ -704,7 +704,7 @@ function srRender() {
     var popular = (SS.idle && SS.idle.popular && SS.idle.popular.length ? SS.idle.popular : (SS.idle && SS.idle.popularProducts || []).map(function(x) { return x.label; })).slice(0, 6);
     grid.innerHTML = '<div class="sr-empty">' +
       '<div class="sr-empty-ico">' + ssIcon('search') + '</div>' +
-      '<h3>' + (SR.state.q ? 'No listings match “' + ssEsc(SR.state.q) + '”' : 'No listings match these filters') + '</h3>' +
+      '<h3>' + (SR.state.q ? 'No “' + ssEsc(SR.state.q) + '” listed yet' : 'No listings match these filters') + '</h3>' +
       '<p>' + (hasFilters ? 'Try removing a filter, or ' : 'Try ') + 'a shorter word or a different spelling. New listings are added every day.</p>' +
       '<div class="sr-empty-btns">' + (hasFilters ? '<button class="btn-primary" onclick="srClearFilters()">Clear all filters</button>' : '') +
       '<button class="sr-btn-ghost" onclick="showPage(\'shop\')">Browse the marketplace</button></div>' +

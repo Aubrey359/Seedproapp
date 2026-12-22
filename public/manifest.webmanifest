@@ -1,7 +1,7 @@
 {
   "name": "Shamba Sokoni",
   "short_name": "Shamba",
-  "description": "Buy fresh farm produce directly from verified Kenyan farmers — M-Pesa payments, next-day delivery.",
+  "description": "Buy fresh farm produce directly from verified Kenyan farmers — pay with M-Pesa.",
   "id": "/",
   "start_url": "/",
   "scope": "/",

@@ -36,7 +36,7 @@ var ZAO_TEXT = {
     photoShared: 'Photo', removePhoto: 'Remove photo',
     networkError: "Couldn't reach Zao. Check your connection and try again.",
     photoTooBig: 'That photo is too large. Please try another one.',
-    welcomeTitle: "Habari! I'm Zao 🌱",
+    welcomeTitle: "Habari! I'm Zao",
     welcomeText: 'Ask me anything about your shamba — I can diagnose crop problems from a photo, build a growing guide, work out fertiliser and costs, and help you plan and sell. Tell me your county so my advice fits your area.',
     caps: [
       ['i-camera', 'Check a sick plant', 'Send a photo, or describe what you see', '__photo__'],
@@ -67,7 +67,7 @@ var ZAO_TEXT = {
     photoShared: 'Picha', removePhoto: 'Ondoa picha',
     networkError: 'Imeshindikana kumfikia Zao. Angalia mtandao wako kisha ujaribu tena.',
     photoTooBig: 'Picha hiyo ni kubwa mno. Tafadhali jaribu nyingine.',
-    welcomeTitle: 'Habari! Mimi ni Zao 🌱',
+    welcomeTitle: 'Habari! Mimi ni Zao',
     welcomeText: 'Niulize chochote kuhusu shamba lako — naweza kutambua matatizo ya mazao kupitia picha, kukupa mwongozo wa kilimo, kuhesabu mbolea na gharama, na kukusaidia kupanga na kuuza. Niambie kaunti yako ili ushauri wangu ufae eneo lako.',
     caps: [
       ['i-camera', 'Kagua mmea mgonjwa', 'Tuma picha, au eleza unachokiona', '__photo__'],
