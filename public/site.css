@@ -3312,3 +3312,28 @@ html[data-theme="dark"] .qa-scan   { background: #261C3D; border-color: #54428A;
 html[data-theme="dark"] .qa-zao    { background: #12302B; border-color: #2B6A5E; }
 html[data-theme="dark"] .qa-near   { background: #36191A; border-color: #7E3A33; }
 html[data-theme="dark"] .sell-cat-tile.on .sct-ic { background: #122B1C; }
+
+/* Detailed crop and category drawings (/icons/art/*.svg) */
+.art-pic { background: center / contain no-repeat; font-style: normal; }
+.cat-icon-circle .art-pic { width: 46px; height: 46px; }
+.hm-cat-ic { width: 44px; height: 44px; border-radius: 12px; }
+.hm-cat-ic .art-pic { width: 38px; height: 38px; }
+.hm-cat.empty { opacity: 1; }
+.hm-cat.empty .hm-cat-txt { opacity: .65; }
+.sct-ic { width: 48px; height: 48px; border-radius: 13px; }
+.sct-ic .art-pic { width: 42px; height: 42px; margin: 0; }
+.ls-noimg .art-pic { width: 116px; height: 116px; }
+.prod-emoji .art-pic { width: 104px; height: 104px; }
+.ad-img .prod-emoji .art-pic { width: 104px; height: 104px; }
+.ad-img .prod-emoji .art:not(.art-pic) { width: 84px; height: 84px; }
+.hm-pop { display: inline-flex; align-items: center; gap: 4px; }
+.hm-pop .ic { width: 24px; height: 24px; margin: -3px 1px -3px -5px; }
+.price-crop-name .art { width: 24px; height: 24px; vertical-align: -7px; margin-right: 2px; }
+.cart-item-img .art { width: 42px; height: 42px; }
+.order-crop-emoji .art, .farm-crop-emoji .art { width: 38px; height: 38px; }
+.mpesa-items .art { width: 18px; height: 18px; vertical-align: -5px; }
+.ss-thumb .art { width: 36px; height: 36px; }
+.ss-ico-b .art { width: 28px; height: 28px; margin: 0; }
+.ss-chip-cat .art { width: 22px; height: 22px; }
+.sr-img-fallback .art { width: 96px; height: 96px; opacity: 1; }
+html.lite .prod-emoji .art, html.lite .ad-img .prod-emoji .art, html.lite .ad-img .prod-emoji .art-pic { width: 62px; height: 62px; }

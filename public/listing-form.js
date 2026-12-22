@@ -740,7 +740,7 @@ function openListingSheet(id) {
   var gallery = photos.length
     ? '<div class="ls-gallery">' + photos.map(function(src, i){ return '<img src="' + escChat(src) + '" alt="' + escChat(p.name) + ' photo ' + (i + 1) + '" loading="lazy">'; }).join('') + '</div>' +
       (photos.length > 1 ? '<div class="ls-count">' + licon('images') + ' ' + photos.length + ' photos · swipe</div>' : '')
-    : '<div class="ls-noimg">' + caticon(cat) + '</div>';
+    : '<div class="ls-noimg">' + (p.emoji || caticon(cat)) + '</div>';
   var rows = [];
   if (cat) {
     lfieldsFor(cat, p.sub).forEach(function(f){

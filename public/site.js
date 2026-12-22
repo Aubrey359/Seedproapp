@@ -58,7 +58,7 @@ var CROP_META = {
 function cropMeta(name) {
   var m = CROP_META[(name||'').toLowerCase().trim()] || { emoji:'<svg class=ic aria-hidden=true><use href=#i-sprout></use></svg>', img:null, cat:'vegetables' };
   // Illustrated icon (art-icons.js) in place of the line icon.
-  if (typeof aicon === 'function') m = { emoji: aicon(cropArtName(name) || 'produce'), img: m.img, cat: m.cat };
+  if (typeof aicon === 'function') m = { emoji: aicon(cropArtName(name) || 'cat-produce'), img: m.img, cat: m.cat };
   return m;
 }
 
@@ -82,7 +82,7 @@ function freshnessBadge(l) {
 
 function mapListing(l) {
   var catSlug = l.categorySlug || 'produce';
-  var meta = catSlug === 'produce' ? cropMeta(l.cropName) : { emoji: (catSlug === 'livestock' && typeof cropArtName === 'function' && cropArtName(l.cropName)) ? aicon(cropArtName(l.cropName)) : null, img: null };
+  var meta = catSlug === 'produce' ? cropMeta(l.cropName) : { emoji: null, img: null };
   var cat = typeof lcat === 'function' ? lcat(catSlug) : null;
   var realPhoto = (l.images && l.images.length) ? l.images[0] : null;
   return {
@@ -91,7 +91,7 @@ function mapListing(l) {
     crop: l.cropName,
     variety: l.variety || '',
     title: l.title || '',
-    emoji: meta.emoji || (typeof caticon === 'function' ? caticon(cat || catSlug) : '<svg class=ic aria-hidden=true><use href=#i-' + ((cat && cat.icon) || 'sprout') + '></use></svg>'),
+    emoji: typeof listingArt === 'function' ? listingArt(cat || catSlug, l.cropName || l.title) : (meta.emoji || ''),
     img: realPhoto || meta.img,
     images: l.images || [],
     hasPhoto: !!realPhoto,

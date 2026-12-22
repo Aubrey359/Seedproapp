@@ -35,7 +35,7 @@ function hmRenderPopular() {
   (PRODUCTS || []).forEach(function(p){
     var k = (p.crop || p.name || '').trim(); if (!k) return;
     var key = k.toLowerCase();
-    if (!tally[key]) tally[key] = { name: k, n: 0 };
+    if (!tally[key]) tally[key] = { name: k, n: 0, art: typeof cropArtName === 'function' && cropArtName(k) ? aicon(cropArtName(k)) : (p.emoji || '') };
     tally[key].n++;
   });
   var top = Object.keys(tally).map(function(k){ return tally[k]; })
@@ -44,7 +44,7 @@ function hmRenderPopular() {
   el.style.display = '';
   el.innerHTML = '<span class="hm-pop-lbl"><svg class=ic aria-hidden=true><use href=#i-trending-up></use></svg> Popular now</span>' +
     top.map(function(t){
-      return '<button class="hm-pop" data-q="' + hmEsc(t.name) + '" onclick="ssSubmit(this.getAttribute(\'data-q\'))">' + hmEsc(t.name) + ' <small>' + t.n + '</small></button>';
+      return '<button class="hm-pop" data-q="' + hmEsc(t.name) + '" onclick="ssSubmit(this.getAttribute(\'data-q\'))">' + t.art + hmEsc(t.name) + ' <small>' + t.n + '</small></button>';
     }).join('');
 }
 
